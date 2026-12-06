@@ -1,6 +1,7 @@
-# Deployed configuration (default profile). Required env: DB_PASSWORD, OIDC_ISSUER,
-# OIDC_CLIENT_ID, OIDC_CLIENT_SECRET; the app refuses to start without them.
-# Local development without MySQL or the provider: SPRING_PROFILES_ACTIVE=dev (see README).
+# Default configuration. Required env: DB_PASSWORD.
+# Sign-in (README "Authentication"): with OIDC_ISSUER set, OIDC_CLIENT_ID and OIDC_CLIENT_SECRET
+# (or OIDC_CLIENT_SECRET_FILE) are required too. With OIDC_ISSUER empty the app is standalone:
+# per-user local accounts. Local development without MySQL: SPRING_PROFILES_ACTIVE=dev.
 
 spring:
   application:
@@ -17,12 +18,19 @@ spring:
     show-sql: ${SHOW_SQL:false}
 
 app:
-  # Public base URL used in share links (e.g. https://survey.hitorro.com); empty = relative /r/<token>.
+  # Public base URL used in share links (e.g. https://survey.example.com); empty = relative /r/<token>.
   public-url: ${APP_PUBLIC_URL:}
   # Comma-separated origins allowed to call /api with credentials (local SPA development only).
   cors-origins: ${APP_CORS_ORIGINS:}
   auth:
-    dev-login: false
+    # OIDC_ISSUER set: local accounts are off unless this is true. OIDC_ISSUER empty: always on.
+    local-login: ${LOCAL_LOGIN_ENABLED:false}
+  # Local accounts: the first admin, created only while no account exists. With no password set, a
+  # random one is logged once at startup.
+  local:
+    admin-username: ${LOCAL_ADMIN_USERNAME:admin}
+    admin-password: ${LOCAL_ADMIN_PASSWORD:}
+    admin-password-file: ${LOCAL_ADMIN_PASSWORD_FILE:}
   # Machine access to /api (README "API tokens"): label=token pairs, comma-separated. Empty = off.
   api-tokens: ${API_TOKENS:}
   # Emailing a campaign's share link (README "Emailing invites"). Off unless a host is set.
@@ -44,12 +52,19 @@ app:
   oidc:
     issuer: ${OIDC_ISSUER:}
     backchannel-url: ${OIDC_BACKCHANNEL_URL:}
-    client-id: ${OIDC_CLIENT_ID:questionnaire}
+    client-id: ${OIDC_CLIENT_ID:}
     client-secret: ${OIDC_CLIENT_SECRET:}
+    client-secret-file: ${OIDC_CLIENT_SECRET_FILE:}
+    # Space or comma separated; must include openid.
+    scopes: ${OIDC_SCOPES:openid profile email}
+    # The claim carrying the user's roles, and provider=app role names (admin, creator, respondent).
+    # An empty map means the claim already uses the app's names; a map is strict.
+    roles-claim: ${OIDC_ROLES_CLAIM:roles}
+    role-map: ${OIDC_ROLE_MAP:}
 
 server:
   port: ${SERVER_PORT:8080}
-  # The cloud-stack proxy sends X-Forwarded-Host (with any :port) and X-Forwarded-Proto=https.
+  # The reverse proxy sends X-Forwarded-Host (with any :port) and X-Forwarded-Proto=https.
   forward-headers-strategy: framework
   error:
     include-message: always

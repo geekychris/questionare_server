@@ -9,40 +9,44 @@ import org.springframework.security.oauth2.core.OAuth2Error;
 import org.springframework.security.oauth2.core.oidc.user.DefaultOidcUser;
 import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 
+import java.util.Map;
 import java.util.Set;
 
 /**
  * Loads the OIDC user (claims come from the ID token; no userinfo call is needed) and replaces
- * its authorities with the app roles from the {@code roles} claim. Refuses a login that carries
- * no known role.
+ * its authorities with the app roles from the configured roles claim and role map. Refuses (and
+ * logs) a sign-in that carries no app role.
  */
-public class CloudstackOidcUserService implements OAuth2UserService<OidcUserRequest, OidcUser> {
+public class OidcRoleUserService implements OAuth2UserService<OidcUserRequest, OidcUser> {
 
     public static final String ACCESS_DENIED = "access_denied";
 
     private final OAuth2UserService<OidcUserRequest, OidcUser> delegate;
+    private final String rolesClaim;
+    private final Map<String, String> roleMap;
 
-    public CloudstackOidcUserService() {
-        this(new OidcUserService());
+    public OidcRoleUserService(String rolesClaim, Map<String, String> roleMap) {
+        this(new OidcUserService(), rolesClaim, roleMap);
     }
 
-    public CloudstackOidcUserService(OAuth2UserService<OidcUserRequest, OidcUser> delegate) {
+    public OidcRoleUserService(OAuth2UserService<OidcUserRequest, OidcUser> delegate,
+                               String rolesClaim, Map<String, String> roleMap) {
         this.delegate = delegate;
+        this.rolesClaim = rolesClaim;
+        this.roleMap = roleMap;
     }
 
     @Override
     public OidcUser loadUser(OidcUserRequest userRequest) throws OAuth2AuthenticationException {
         OidcUser user = delegate.loadUser(userRequest);
-        Object roles = user.getClaims().get("roles");
-        if (roles == null) {
-            roles = user.getClaims().get("groups");
-        }
-        Set<GrantedAuthority> authorities = RoleMapper.map(roles);
+        Set<GrantedAuthority> authorities = RoleMapper.map(user.getClaims().get(rolesClaim), roleMap);
+        String username = user.getClaims().get("preferred_username") instanceof String s ? s : null;
         if (authorities.isEmpty()) {
+            SignInLog.refused(user.getSubject(), username, "no_role");
             throw new OAuth2AuthenticationException(new OAuth2Error(ACCESS_DENIED,
                     "You have no role in the questionnaire app", null));
         }
-        String nameAttr = user.getClaims().containsKey("preferred_username") ? "preferred_username" : "sub";
+        String nameAttr = username != null ? "preferred_username" : "sub";
         return new DefaultOidcUser(authorities, user.getIdToken(), user.getUserInfo(), nameAttr);
     }
 }

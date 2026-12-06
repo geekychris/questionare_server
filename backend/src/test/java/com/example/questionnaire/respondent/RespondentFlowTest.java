@@ -193,7 +193,7 @@ class RespondentFlowTest {
         CampaignDTO c = campaign(true);
         String token = c.getShareToken();
         mvc.perform(get("/r/" + token)).andExpect(status().isFound())
-                .andExpect(redirectedUrl("http://localhost/oauth2/authorization/cloudstack"));
+                .andExpect(redirectedUrl("http://localhost/oauth2/authorization/oidc"));
         mvc.perform(get("/r/" + token + "/form")).andExpect(status().isUnauthorized());
         mvc.perform(submit(token, answers(c, 0, "x"))).andExpect(status().isUnauthorized());
 

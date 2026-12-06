@@ -1,6 +1,8 @@
 # Needs the Secrets mysql-credentials (see 10-mysql.yaml) and questionnaire-oidc:
 #   kubectl -n questionare-server create secret generic questionnaire-oidc --from-literal=client-secret=...
-# and OIDC_ISSUER set to your provider. Lab deployments use cloud-stack's deploy/questionnaire instead.
+# and OIDC_ISSUER set to your provider (register https://<host>/login/oauth2/code/oidc as the redirect URI).
+# With OIDC_ISSUER empty the app runs standalone with local accounts instead (README "Authentication").
+# Optional: OIDC_SCOPES, OIDC_ROLES_CLAIM, OIDC_ROLE_MAP, LOCAL_LOGIN_ENABLED, LOCAL_ADMIN_USERNAME, LOCAL_ADMIN_PASSWORD.
 apiVersion: apps/v1
 kind: Deployment
 metadata:

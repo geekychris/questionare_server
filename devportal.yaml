@@ -59,9 +59,24 @@ spec:
       - name: DB_PASSWORD
         description: MySQL password (required; from a Secret or .env, never in git).
       - name: OIDC_ISSUER
-        description: OIDC provider issuer URL (required).
+        description: OIDC provider issuer URL. Empty runs standalone with per-user local accounts.
+      - name: OIDC_CLIENT_ID
+        description: OIDC client id (required when OIDC_ISSUER is set).
       - name: OIDC_CLIENT_SECRET
-        description: OIDC client secret (required; from a Secret).
+        description: OIDC client secret (required when OIDC_ISSUER is set; from a Secret).
+      - name: OIDC_SCOPES
+        default: openid profile email
+        description: Scopes to request (space or comma separated; must include openid).
+      - name: OIDC_ROLES_CLAIM
+        default: roles
+        description: Claim carrying the user's roles.
+      - name: OIDC_ROLE_MAP
+        description: "provider=app role map (app roles: admin, creator, respondent). Empty = the claim already uses them."
+      - name: LOCAL_LOGIN_ENABLED
+        default: "false"
+        description: Also allow local accounts when OIDC is set (always on when it is not).
+      - name: LOCAL_ADMIN_PASSWORD
+        description: Password of the first local admin (else a random one is logged once; from a Secret).
       - name: SERVER_PORT
         default: "8080"
         description: Backend Spring Boot listen port (in-pod). External NodePort allocated by devportal.
