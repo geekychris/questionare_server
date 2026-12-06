@@ -47,10 +47,13 @@ settings() {
 
 client_json() {
   local base="https://$ROUTE.$OIDC_ZONE" redirect logout
-  redirect="\"$base/login/oauth2/code/cloudstack\""
+  # The app's callback is /login/oauth2/code/oidc; the legacy one stays registered
+  # so rolling back to the previous image still signs in (matches cloud-stack
+  # deploy/questionnaire/deploy.sh). TODO(CS-279): drop it once verified everywhere.
+  redirect="\"$base/login/oauth2/code/oidc\",\"$base/login/oauth2/code/cloudstack\""
   logout="\"$base/\""
   if [ "$PORT" != 443 ]; then
-    redirect+=",\"$base:$PORT/login/oauth2/code/cloudstack\""
+    redirect+=",\"$base:$PORT/login/oauth2/code/oidc\",\"$base:$PORT/login/oauth2/code/cloudstack\""
     logout+=",\"$base:$PORT/\""
   fi
   printf '{"name":"Questionnaire","roles":["admin","creator","respondent"],"routes":["%s"],"redirectUris":[%s],"postLogoutRedirectUris":[%s],"public":false}\n' \

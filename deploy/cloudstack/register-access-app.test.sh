@@ -49,14 +49,15 @@ import json,sys; d=json.load(sys.stdin)
 assert d[\"name\"]==\"Questionnaire\" and d[\"routes\"]==[\"survey\"] and d[\"public\"] is False
 assert d[\"roles\"]==[\"admin\",\"creator\",\"respondent\"] and \"secretSha256\" not in d"'
 check "render contacts nothing" '[ ! -s "$STUB/log" ]'
-check "port 443: one redirect, one post-logout" 'printf %s "$OUT" | python3 -c "
+check "port 443: oidc+legacy redirect, one post-logout" 'printf %s "$OUT" | python3 -c "
 import json,sys; d=json.load(sys.stdin)
-assert d[\"redirectUris\"]==[\"https://survey.hitorro.com/login/oauth2/code/cloudstack\"]
+assert d[\"redirectUris\"]==[\"https://survey.hitorro.com/login/oauth2/code/oidc\",\"https://survey.hitorro.com/login/oauth2/code/cloudstack\"]
 assert d[\"postLogoutRedirectUris\"]==[\"https://survey.hitorro.com/\"]"'
 OIDC_PROXY_HTTPS_PORT=8443 run --render
 check "port 8443 adds :8443 variants" 'printf %s "$OUT" | python3 -c "
 import json,sys; d=json.load(sys.stdin)
-assert len(d[\"redirectUris\"])==2 and d[\"redirectUris\"][1].startswith(\"https://survey.hitorro.com:8443/\")
+b=\"https://survey.hitorro.com\"; c=\"/login/oauth2/code/\"
+assert d[\"redirectUris\"]==[b+c+\"oidc\",b+c+\"cloudstack\",b+\":8443\"+c+\"oidc\",b+\":8443\"+c+\"cloudstack\"]
 assert d[\"postLogoutRedirectUris\"][1]==\"https://survey.hitorro.com:8443/\""'
 
 OIDC_ZONE= run --render
