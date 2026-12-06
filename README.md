@@ -53,6 +53,8 @@ Two ways to sign in, chosen by configuration:
 The app refuses to start with an issuer but no client id or secret, or with a bad
 `OIDC_SCOPES` / `OIDC_ROLE_MAP`.
 
+> **Deployments:** set `LOCAL_ADMIN_PASSWORD` (or `_FILE`). When it is unset the generated one-time password is written to the application log in plaintext (WARN), so anyone who can read the logs sees it; change it right away with `POST /api/me/password`.
+
 **Local accounts.** The first admin is created at startup when the `local_accounts` table is
 empty. After signing in, an admin creates the others, each with their own password (12+
 characters, not the username; usernames are case-insensitive):
