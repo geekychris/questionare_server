@@ -6,7 +6,7 @@ import org.springframework.web.util.UriComponentsBuilder;
 
 /**
  * "Follow the request's port": when the browser reached us on https with an explicit non-443
- * port (Belmont's LAN path, e.g. {@code survey.hitorro.com:8443}), the provider is reachable on
+ * port (e.g. {@code survey.example.com:8443} on a LAN path), the provider is reachable on
  * that same port, so browser-facing provider URLs (authorize, end session) get that port too.
  * Relies on {@code server.forward-headers-strategy=framework} so the request reflects
  * X-Forwarded-Host/Proto.

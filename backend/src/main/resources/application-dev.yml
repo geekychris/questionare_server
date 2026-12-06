@@ -1,6 +1,6 @@
-# Local development without MySQL or the OIDC provider:
-#   SPRING_PROFILES_ACTIVE=dev ./mvnw spring-boot:run
-# Users admin / creator / respondent; password from DEV_PASSWORD or a random one printed at startup.
+# Local development without MySQL: SPRING_PROFILES_ACTIVE=dev ./mvnw spring-boot:run
+# In-memory H2. With OIDC_ISSUER empty this is standalone mode: sign in as the admin account
+# (LOCAL_ADMIN_USERNAME, default admin; password LOCAL_ADMIN_PASSWORD or a random one logged at startup).
 spring:
   datasource:
     url: jdbc:h2:mem:questionnaire;DB_CLOSE_DELAY=-1
@@ -10,8 +10,3 @@ spring:
   jpa:
     hibernate:
       ddl-auto: create-drop
-
-app:
-  auth:
-    dev-login: true
-    dev-password: ${DEV_PASSWORD:}

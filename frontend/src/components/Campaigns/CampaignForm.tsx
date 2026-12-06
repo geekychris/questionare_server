@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import {
   Alert,
   Box,
@@ -19,10 +19,9 @@ import {
   FormControlLabel,
   Checkbox
 } from '@mui/material';
-import { GridLegacyTypeMap as GridTypeMap } from '@mui/material/GridLegacy';
 import AddIcon from '@mui/icons-material/Add';
 import DeleteIcon from '@mui/icons-material/Delete';
-import { Formik, Form, FieldArray, Field, ErrorMessage, FormikHelpers, FormikErrors, FormikTouched } from 'formik';
+import { Formik, Form, FieldArray, FormikHelpers, FormikErrors, FormikTouched } from 'formik';
 import * as Yup from 'yup';
 import { Campaign, Question, QuestionType } from '../../types';
 import { useNavigate } from 'react-router-dom';
@@ -57,7 +56,6 @@ const CampaignForm: React.FC<CampaignFormProps> = ({
   isEditMode = false
 }) => {
   const navigate = useNavigate();
-  const [submitting, setSubmitting] = useState(false);
 
   // Title is the only hard requirement — campaigns can start with no
   // description and zero questions and have those filled in later via

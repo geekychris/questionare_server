@@ -34,6 +34,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 class SecurityIntegrationTest {
 
+    @org.springframework.test.context.DynamicPropertySource
+    static void provider(org.springframework.test.context.DynamicPropertyRegistry registry) {
+        registry.add("app.oidc.backchannel-url", () -> StubProvider.get().url());
+    }
+
     @Autowired
     MockMvc mvc;
     @Autowired
@@ -81,9 +86,9 @@ class SecurityIntegrationTest {
     @Test
     void browserWithoutSessionIsRedirectedToTheProvider() throws Exception {
         mvc.perform(get("/")).andExpect(status().isFound())
-                .andExpect(redirectedUrl("http://localhost/oauth2/authorization/cloudstack"));
+                .andExpect(redirectedUrl("http://localhost/oauth2/authorization/oidc"));
         mvc.perform(get("/campaigns/edit")).andExpect(status().isFound())
-                .andExpect(redirectedUrl("http://localhost/oauth2/authorization/cloudstack"));
+                .andExpect(redirectedUrl("http://localhost/oauth2/authorization/oidc"));
     }
 
     @Test
@@ -101,7 +106,7 @@ class SecurityIntegrationTest {
 
     @Test
     void authorizationRedirectUsesPkceAndFollowsTheForwardedPort() throws Exception {
-        mvc.perform(get("/oauth2/authorization/cloudstack")
+        mvc.perform(get("/oauth2/authorization/oidc")
                         .header("X-Forwarded-Host", "survey.hitorro.com:8443")
                         .header("X-Forwarded-Proto", "https"))
                 .andExpect(status().isFound())
@@ -109,14 +114,14 @@ class SecurityIntegrationTest {
                 .andExpect(header().string("Location", containsString("code_challenge_method=S256")))
                 .andExpect(header().string("Location", containsString("client_id=questionnaire")))
                 .andExpect(header().string("Location",
-                        containsString("redirect_uri=https://survey.hitorro.com:8443/login/oauth2/code/cloudstack")));
-        mvc.perform(get("/oauth2/authorization/cloudstack")
+                        containsString("redirect_uri=https://survey.hitorro.com:8443/login/oauth2/code/oidc")));
+        mvc.perform(get("/oauth2/authorization/oidc")
                         .header("X-Forwarded-Host", "survey.hitorro.com")
                         .header("X-Forwarded-Proto", "https"))
                 .andExpect(status().isFound())
                 .andExpect(header().string("Location", containsString("https://auth.example.test/oidc/authorize?")))
                 .andExpect(header().string("Location",
-                        containsString("redirect_uri=https://survey.hitorro.com/login/oauth2/code/cloudstack")));
+                        containsString("redirect_uri=https://survey.hitorro.com/login/oauth2/code/oidc")));
     }
 
     // --- /api/me and roles --------------------------------------------------------------------
@@ -201,7 +206,7 @@ class SecurityIntegrationTest {
 
     @Test
     void logoutEndsAtTheProvidersEndSessionEndpoint() throws Exception {
-        var admin = oidcLogin().clientRegistration(registrations.findByRegistrationId("cloudstack"))
+        var admin = oidcLogin().clientRegistration(registrations.findByRegistrationId("oidc"))
                 .authorities(new SimpleGrantedAuthority("ROLE_ADMIN"))
                 .idToken(t -> t.subject("pau_admin").claim("preferred_username", "chris"));
         mvc.perform(post("/logout").with(admin).with(csrf())

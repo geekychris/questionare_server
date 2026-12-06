@@ -11,7 +11,7 @@ import java.util.Locale;
 /**
  * The signed-in user as the app sees it.
  *
- * @param id    stable id: the OIDC {@code sub} (e.g. pau_...) or, in the dev profile, the username
+ * @param id    stable id: the OIDC {@code sub}, or {@code local:<account id>} for a local account
  * @param name  display name ({@code preferred_username})
  * @param roles lower-case app roles (admin, creator, respondent)
  */
@@ -43,6 +43,9 @@ public record CurrentUser(String id, String name, List<String> roles) {
         if (auth.getPrincipal() instanceof OidcUser oidc) {
             String name = oidc.getPreferredUsername() != null ? oidc.getPreferredUsername() : oidc.getSubject();
             return new CurrentUser(oidc.getSubject(), name, roles);
+        }
+        if (auth.getPrincipal() instanceof LocalUser local) {
+            return new CurrentUser(local.sub(), local.getUsername(), roles);
         }
         return new CurrentUser(auth.getName(), auth.getName(), roles);
     }

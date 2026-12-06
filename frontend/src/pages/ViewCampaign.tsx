@@ -31,12 +31,11 @@ import {
   MoreVert as MoreVertIcon, 
   Download as DownloadIcon, 
   FileCopy as FileCopyIcon, 
-  Visibility as VisibilityIcon,
   PieChart as PieChartIcon,
   BarChart as BarChartIcon,
   DataUsage as DataUsageIcon
 } from '@mui/icons-material';
-import { Campaign, Question, QuestionType, SurveyResponse } from '../types';
+import { Campaign, QuestionType, SurveyResponse } from '../types';
 import { getCampaign, getCampaignResponses } from '../services/api';
 
 interface TabPanelProps {

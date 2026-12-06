@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.security.core.GrantedAuthority;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -37,5 +38,15 @@ class RoleMapperTest {
     @Test
     void acceptsSpaceOrCommaSeparatedString() {
         assertThat(names("creator, respondent")).containsExactlyInAnyOrder("ROLE_CREATOR", "ROLE_RESPONDENT");
+    }
+
+    @Test
+    void aNonEmptyMapGrantsOnlyMappedNames() {
+        Map<String, String> map = Map.of("staff", "ADMIN", "editor", "CREATOR");
+        assertThat(RoleMapper.map(List.of("Staff", "editor", "viewer"), map).stream().map(GrantedAuthority::getAuthority).collect(Collectors.toSet()))
+                .containsExactlyInAnyOrder("ROLE_ADMIN", "ROLE_CREATOR");
+        // strict: the app's own name grants nothing once a map is set
+        assertThat(RoleMapper.map(List.of("admin"), map)).isEmpty();
+        assertThat(RoleMapper.map("staff editor", map)).hasSize(2);
     }
 }
