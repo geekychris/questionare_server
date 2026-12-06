@@ -35,3 +35,7 @@ frontend/coverage/
 
 # Logs
 *.log
+
+# Local build caches
+.mvn-repo/
+.npm-cache/

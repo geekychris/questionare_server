@@ -22,46 +22,81 @@ used an endpoint that no longer exists — respondents use `/r/<token>`).
 
 ## Authentication
 
-Sign-in is OIDC against the site's cloud-stack provider (authorization code +
-PKCE S256, Spring registration id `cloudstack`, scopes `openid profile email`).
-The client is built from environment variables (no discovery at startup):
+Two ways to sign in, chosen by configuration:
+
+- **OIDC** (set `OIDC_ISSUER`): any standard OpenID Connect provider, authorization
+  code + PKCE S256, Spring registration id `oidc`, so the redirect URI to register is
+  `https://<app host>/login/oauth2/code/oidc`. The client is built from the provider's
+  `/.well-known/openid-configuration` the first time someone signs in, not at startup, so the
+  app starts while the provider is down (sign-in answers 503 until it is reachable; retried
+  every few seconds).
+- **Standalone** (`OIDC_ISSUER` empty): per-user local accounts in the app's database, each
+  with its own BCrypt-hashed password. With OIDC set, local accounts are **off** unless
+  `LOCAL_LOGIN_ENABLED=true` (then both work and the login page offers both).
 
 | Variable | | |
 |---|---|---|
-| `OIDC_ISSUER` | required | e.g. `https://auth.hitorro.com`; browser-facing endpoints (`/oidc/authorize`, `/oidc/end_session`) and the expected `iss` |
-| `OIDC_BACKCHANNEL_URL` | default: the issuer | base for token and JWKS calls from the server (e.g. `https://auth.hitorro.com:8443`) |
-| `OIDC_CLIENT_ID` | default `questionnaire` | |
-| `OIDC_CLIENT_SECRET` | required | |
-| `APP_PUBLIC_URL` | optional | base of the share links, e.g. `https://survey.hitorro.com` (else relative) |
+| `OIDC_ISSUER` | empty = standalone | issuer URL; browser-facing endpoints come from discovery, and it is the expected `iss` |
+| `OIDC_BACKCHANNEL_URL` | default: the issuer | base for discovery, token and JWKS calls from the server (e.g. an internal or `:8443` address) |
+| `OIDC_CLIENT_ID` | required with an issuer | |
+| `OIDC_CLIENT_SECRET` / `OIDC_CLIENT_SECRET_FILE` | one required with an issuer | the env value wins; the file is read once at startup |
+| `OIDC_SCOPES` | `openid profile email` | space or comma separated; must include `openid` |
+| `OIDC_ROLES_CLAIM` | `roles` | the ID-token claim carrying the user's roles (a list, or a space/comma separated string) |
+| `OIDC_ROLE_MAP` | empty | `provider-role=admin,other=creator`; empty means the claim already uses `admin`/`creator`/`respondent`. When set it is strict: only the mapped provider roles grant access |
+| `LOCAL_LOGIN_ENABLED` | `false` | only matters with an issuer set; with no issuer local accounts are always on |
+| `LOCAL_ADMIN_USERNAME` | `admin` | the first local account, created only while no account exists |
+| `LOCAL_ADMIN_PASSWORD` / `LOCAL_ADMIN_PASSWORD_FILE` | random, logged once | that account's password (at least 12 characters); not shared with anyone else |
+| `APP_PUBLIC_URL` | optional | base of the share links, e.g. `https://survey.example.com` (else relative) |
 | `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USERNAME`, `DB_PASSWORD` | `DB_PASSWORD` required | MySQL |
 | `APP_CORS_ORIGINS` | optional | exact origins allowed to call `/api` cross-origin (SPA development only; default none) |
 
-Outside the `dev` profile the app refuses to start without `OIDC_ISSUER`,
-`OIDC_CLIENT_SECRET` and `DB_PASSWORD`.
+The app refuses to start with an issuer but no client id or secret, or with a bad
+`OIDC_SCOPES` / `OIDC_ROLE_MAP`.
+
+> **Deployments:** set `LOCAL_ADMIN_PASSWORD` (or `_FILE`). When it is unset the generated one-time password is written to the application log in plaintext (WARN), so anyone who can read the logs sees it; change it right away with `POST /api/me/password`.
+
+**Local accounts.** The first admin is created at startup when the `local_accounts` table is
+empty. After signing in, an admin creates the others, each with their own password (12+
+characters, not the username; usernames are case-insensitive):
+
+```bash
+# sign in at /login in a browser, or script it with a session cookie and the CSRF token (GET /api/csrf)
+POST /api/local-accounts            {"username":"carol","password":"a long passphrase","roles":["creator"]}
+GET  /api/local-accounts            list
+PUT  /api/local-accounts/{id}       {"roles":["admin"],"enabled":true}   (the last enabled admin cannot be disabled or demoted)
+POST /api/local-accounts/{id}/password   {"password":"..."}               admin reset
+POST /api/me/password               {"currentPassword":"...","newPassword":"..."}   any local user
+```
+
+**Profiles and logging.** The first sign-in of a person (OIDC `sub` or `local:<id>`) creates a
+row in `user_profiles` (username, email when the provider sends one); later sign-ins refresh it.
+Every sign-in, refusal and failed local login is one INFO line on logger
+`com.example.questionnaire.signin`, e.g. `sign-in ok sub=… username=… method=oidc`,
+`sign-in refused sub=… username=… reason=no_role`. Tokens, passwords and secrets are never logged.
 
 Behind the proxy: `server.forward-headers-strategy=framework`, so redirect URIs
 use the public name from `X-Forwarded-Host`/`-Proto`. When the request came in
-on an explicit non-443 https port (Belmont's LAN path `survey.hitorro.com:8443`),
-the authorization and end-session URLs get the same port. Sign-out is local plus
-RP-initiated logout (`/oidc/end_session`, back to `{baseUrl}/`).
-`X-Cloudstack-User`/`-Roles` headers are ignored.
+on an explicit non-443 https port (e.g. `survey.example.com:8443`), the authorization
+and end-session URLs get the same port. Sign-out is local plus RP-initiated logout
+(the provider's discovered `end_session_endpoint`, back to `{baseUrl}/`).
+Identity headers set by a proxy are ignored.
 
-**Roles** (the ID token's `roles` claim, falling back to `groups`; unknown names ignored):
+**Roles** (the roles claim, mapped as above; unknown names ignored):
 
 | Role | Can |
 |---|---|
-| `admin` | everything: all campaigns, delete, results, `/api/responses` |
+| `admin` | everything: all campaigns, delete, results, `/api/responses`, local accounts |
 | `creator` | create campaigns; edit, close/reopen, rotate the link of and read results of **their own** campaigns (no delete) |
 | `respondent` | only answer campaigns that require sign-in |
 
-A login with none of these roles is refused (403 page).
+A sign-in with none of these roles is refused (403 page) and creates no profile.
 
 **Endpoint rules:** `/actuator/health` (and `/readiness`, `/liveness`) public;
 `/r/**` public, with the controller enforcing token state and `requireLogin`;
 `/api/me`, `/api/csrf` any signed-in user; `DELETE /api/campaigns/*` and
 `/api/responses/**` admin; other `/api/**` and the admin UI admin or creator;
 everything else needs a session. Browsers without a session are redirected to
-`/oauth2/authorization/cloudstack`; `/api/**` answers 401.
+`/oauth2/authorization/oidc` (or `/login` when local accounts are on); `/api/**` answers 401.
 
 **CSRF** is on. Vaadin handles its own; JSON clients get the token from
 `GET /api/csrf` (`{headerName, token}`) and send it as `X-CSRF-TOKEN`. The
@@ -181,7 +216,7 @@ Events: `response.created` (default) and `campaign.closed` (the survey stops acc
 
 ```json
 {"event": "response.created", "deliveryId": "6f1c…",
- "campaign": {"id": 6, "title": "FaaS survey test", "link": "https://survey.hitorro.com/r/…"},
+ "campaign": {"id": 6, "title": "FaaS survey test", "link": "https://survey.example.com/r/…"},
  "response": {"id": 41, "submittedAt": "2026-11-24T22:10:03Z",
    "respondent": null,
    "answers": [{"questionId": 12, "question": "Did this arrive?", "type": "choice", "value": "Yes", "optionId": 30},
@@ -209,7 +244,7 @@ replays matter.
 
 | Variable | |
 |---|---|
-| `WEBHOOK_ALLOWED_HOSTS` | hosts a webhook may name, comma-separated: exact (`192.168.1.177`) or a leading-dot suffix (`.hitorro.com`, subdomains only) |
+| `WEBHOOK_ALLOWED_HOSTS` | hosts a webhook may name, comma-separated: exact (`192.168.1.177`) or a leading-dot suffix (`.example.com`, subdomains only) |
 | `WEBHOOK_SECRET` | the HMAC key |
 
 The allowlist is the guard against a creator pointing the server at internal addresses: only the
@@ -217,27 +252,28 @@ URL's host name is checked, not what it resolves to, so list names you control (
 
 ## Local development
 
-Without MySQL or an OIDC provider, use the `dev` profile (H2 in memory, a local
-form login with users `admin`, `creator` and `respondent`):
+Without MySQL or an OIDC provider, use the `dev` profile (H2 in memory). With
+`OIDC_ISSUER` empty that is standalone mode: sign in as the bootstrap admin.
 
 ```bash
 cd backend
-SPRING_PROFILES_ACTIVE=dev DEV_PASSWORD=<pick one> ./mvnw spring-boot:run
-# or without DEV_PASSWORD: a random password is printed at startup
+SPRING_PROFILES_ACTIVE=dev LOCAL_ADMIN_PASSWORD='<12+ characters>' ./mvnw spring-boot:run
+# without LOCAL_ADMIN_PASSWORD a random one-time password is logged at startup
 ```
 
-Open http://localhost:8080/ . The dev login is for local use only.
+Open http://localhost:8080/ and sign in as `admin`. The same standalone mode works against
+MySQL without the `dev` profile; keep `OIDC_ISSUER` empty.
 
 Against a real provider: set the variables above (and a MySQL), e.g. with
 docker compose: copy `.env.example` to `.env` (gitignored), fill it in, then
 `docker compose up --build`. The provider must have
-`http://localhost:18007/login/oauth2/code/cloudstack` as a redirect URI.
+`http://localhost:18007/login/oauth2/code/oidc` as a redirect URI.
 
 ## Tests and builds
 
 ```bash
 cd backend
-./mvnw test                                  # H2, a dummy provider (no network)
+./mvnw test                                  # H2, a stub discovery endpoint (no external network)
 ./mvnw -Pproduction -DskipTests package      # jar with the Vaadin production bundle (fetches Node)
 ```
 

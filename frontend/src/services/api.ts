@@ -1,16 +1,13 @@
-import axios, { AxiosError, AxiosInstance, AxiosResponse } from 'axios';
+import axios, { AxiosError, AxiosInstance } from 'axios';
 import { 
   Campaign, 
   Question, 
   SurveyResponse, 
-  QuestionAnswer,
   CreateCampaignRequest,
   UpdateCampaignRequest,
   CreateQuestionRequest,
   UpdateQuestionRequest,
-  ApiResponse as ApiResponseType, 
-  PaginatedResponse as PaginatedResponseType,
-  CampaignAnalytics
+  PaginatedResponse as PaginatedResponseType
 } from '../types';
 // Base API configuration
 // Default to a relative URL so nginx (k8s/docker-compose) can proxy /api/ to
@@ -86,35 +83,6 @@ apiClient.interceptors.response.use(
     return Promise.reject(error);
   }
 );
-
-// Type definitions for API responses
-// Using types defined in types/index.ts but with server-specific property names
-interface ApiResponseServer<T> {
-  data: T;
-  message?: string;
-  success: boolean;
-}
-
-interface PaginatedResponseServer<T> {
-  content: T[];
-  totalElements: number;
-  totalPages: number;
-  size: number;
-  number: number;
-  first: boolean;
-  last: boolean;
-}
-
-// Transform server response to client-expected format
-const transformPaginatedResponse = <T>(response: PaginatedResponseServer<T>): PaginatedResponseType<T> => {
-  return {
-    items: response.content,
-    total: response.totalElements,
-    page: response.number,
-    pageSize: response.size,
-    totalPages: response.totalPages
-  };
-};
 
 // Error handling utility
 export class ApiError extends Error {
@@ -275,10 +243,12 @@ export const surveyApi = {
   },
 };
 
-export default {
+const api = {
   campaignApi,
   surveyApi
 };
+
+export default api;
 
 // Named-function aliases so pages can `import { createCampaign }` etc.
 export const createCampaign = campaignApi.create;

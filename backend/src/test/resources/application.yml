@@ -1,5 +1,5 @@
-# Test configuration (shadows src/main/resources/application.yml). H2, a dummy OIDC provider
-# (no network is touched: the client registration is built without discovery).
+# Test configuration (shadows src/main/resources/application.yml). H2 and a dummy OIDC provider.
+# Discovery is lazy: tests that need it point app.oidc.backchannel-url at StubProvider.
 spring:
   datasource:
     url: jdbc:h2:mem:testdb;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE
@@ -19,8 +19,6 @@ spring:
 
 app:
   public-url: https://survey.example.test
-  auth:
-    dev-login: false
   oidc:
     issuer: https://auth.example.test
     backchannel-url: https://auth.example.test:8443

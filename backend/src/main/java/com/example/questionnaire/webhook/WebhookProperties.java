@@ -18,7 +18,7 @@ public class WebhookProperties {
 
     /**
      * Hosts a webhook URL may name, comma-separated: an exact host ({@code faas.lab}) or a leading-dot
-     * suffix ({@code .hitorro.com}, which matches subdomains only). Empty: webhooks are off.
+     * suffix ({@code .example.com}, which matches subdomains only). Empty: webhooks are off.
      */
     private List<String> allowedHosts = List.of();
     /** HMAC-SHA256 key for X-Questionnaire-Signature. Empty: webhooks are off. */

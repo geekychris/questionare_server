@@ -14,8 +14,8 @@ class PortFollowingTest {
     private static final String ISSUER = "https://auth.hitorro.com";
 
     private static MockHttpServletRequest request(String scheme, String host, int port) {
-        MockHttpServletRequest r = new MockHttpServletRequest("GET", "/oauth2/authorization/cloudstack");
-        r.setServletPath("/oauth2/authorization/cloudstack");
+        MockHttpServletRequest r = new MockHttpServletRequest("GET", "/oauth2/authorization/oidc");
+        r.setServletPath("/oauth2/authorization/oidc");
         r.setScheme(scheme);
         r.setServerName(host);
         r.setServerPort(port);
@@ -44,7 +44,7 @@ class PortFollowingTest {
 
     @Test
     void resolverAddsPkceAndFollowsThePort() {
-        ClientRegistration reg = ClientRegistration.withRegistrationId("cloudstack")
+        ClientRegistration reg = ClientRegistration.withRegistrationId("oidc")
                 .clientId("questionnaire").clientSecret("s")
                 .authorizationGrantType(AuthorizationGrantType.AUTHORIZATION_CODE)
                 .redirectUri("{baseUrl}/login/oauth2/code/{registrationId}")
@@ -61,13 +61,13 @@ class PortFollowingTest {
                 .startsWith("https://auth.hitorro.com:8443/oidc/authorize?")
                 .contains("code_challenge_method=S256")
                 .contains("code_challenge=")
-                .contains("redirect_uri=https://survey.hitorro.com:8443/login/oauth2/code/cloudstack");
-        assertThat(lan.getRedirectUri()).isEqualTo("https://survey.hitorro.com:8443/login/oauth2/code/cloudstack");
+                .contains("redirect_uri=https://survey.hitorro.com:8443/login/oauth2/code/oidc");
+        assertThat(lan.getRedirectUri()).isEqualTo("https://survey.hitorro.com:8443/login/oauth2/code/oidc");
 
         OAuth2AuthorizationRequest wan = resolver.resolve(request("https", "survey.hitorro.com", 443));
         assertThat(wan.getAuthorizationRequestUri())
                 .startsWith("https://auth.hitorro.com/oidc/authorize?")
                 .contains("code_challenge_method=S256")
-                .contains("redirect_uri=https://survey.hitorro.com/login/oauth2/code/cloudstack");
+                .contains("redirect_uri=https://survey.hitorro.com/login/oauth2/code/oidc");
     }
 }
