@@ -3,7 +3,19 @@
 `/builder` (admin or creator, signed in with OIDC) is one page to make a survey. `/builder?new` offers a
 blank survey or a template (event feedback, product feedback, NPS); `/builder?id=<survey id>` edits one.
 
-(No screenshots: see [RUN-LOG.md](RUN-LOG.md) for a recorded run; the UI is tested with vitest/jsdom.)
+![The builder with the Event feedback template: editor on the left, live phone preview on the right](screenshots/builder.png)
+
+| | |
+|---|---|
+| ![Choose blank or a template](screenshots/builder-templates.png) | ![Live preview, 390 px phone frame](screenshots/builder-preview.png) |
+| `/builder?new`: blank survey or a template | The live preview (the page the respondent gets) |
+| ![Published survey](screenshots/builder-published.png) | ![The respondent page on a phone](screenshots/respondent-mobile.png) |
+| Published: read-only, **Edit as new version** | `/r/<token>` at 390x844, no sign-in |
+
+The images come from `npm run screenshots` in `backend/src/main/web` (Playwright; not run in CI): it creates a
+sample survey from the *Event feedback* template ("Annual conference feedback"), publishes it, makes a campaign
+and captures the pages. See the header of `screenshots/capture.mjs` for how to start the app (standalone dev
+mode) and install the browser. The UI is also tested with vitest/jsdom.
 
 ## What you can do on the page
 

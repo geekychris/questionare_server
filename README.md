@@ -134,6 +134,7 @@ POST   /api/surveys/{id}/duplicate           a new survey ("(copy)"), new qids, 
 GET    /api/surveys/{id}/schema              column dictionary + JSON Schema of the exports
 GET    /api/campaigns                        admin: all; creator: own
 POST   /api/campaigns                        {surveyId, name?, versionNo?, startDate?, endDate?, requireLogin?, recipientListId?, webhookUrl?}
+                                             legacy (cloud-stack functions): {title, questions[], ...} with no surveyId creates + publishes a survey, then the campaign (docs/MIGRATION.md)
 GET    /api/campaigns/{id}
 PUT    /api/campaigns/{id}                   name, dates, flags, webhook, recipient list
 POST   /api/campaigns/{id}/upgrade           move to the latest published version of the survey

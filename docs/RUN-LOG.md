@@ -28,3 +28,13 @@ $ head -1 labeling-out/labelhive-tasks.jsonl
 $ wc -l labeling-out/labelhive-tasks.jsonl
 69
 ```
+
+## 3. Rework on PR #10 (screenshots, legacy single choice, cloud-stack compatibility)
+- Screenshots: `docs/screenshots/*.png` taken with Playwright 1.65 (chromium headless shell) against the app in
+  standalone dev mode. The sandbox lacked system libraries for the browser (no root), so the .debs from the Debian
+  mirror were unpacked into a scratch directory and put on `LD_LIBRARY_PATH`; nothing in the repo depends on that.
+  Images are real captures of the Event feedback template, not mock-ups.
+- Migration: legacy `MULTIPLE_CHOICE` is `SINGLE_CHOICE`; repair marker `survey-2-legacy-single-choice` fixes
+  databases migrated by the first build. Tests: `LegacyCampaignMigrationTest`.
+- cloud-stack compat: `CloudStackCompatTest` with the payloads `survey-create` builds and the calls
+  `survey-results` makes (fixtures in `src/test/resources/cloudstack`).

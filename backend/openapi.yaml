@@ -56,7 +56,7 @@ paths:
     get: {tags: [campaigns], summary: 'Campaigns (admin all, creator own)', responses: {'200': {description: '[CampaignDTO]'}}}
     post:
       tags: [campaigns]
-      summary: Send a published survey to people
+      summary: 'Send a published survey to people. Compatibility: a body with questions and no surveyId (cloud-stack survey-create) creates and publishes a survey first; the response adds questions[]'
       requestBody: {content: {application/json: {schema: {type: object, required: [surveyId], properties: {surveyId: {type: integer}, versionNo: {type: integer, description: default latest published}, name: {type: string}, startDate: {type: string, format: date-time}, endDate: {type: string, format: date-time}, active: {type: boolean}, requireLogin: {type: boolean}, webhookUrl: {type: string}, recipientListId: {type: integer}}}}}}
       responses: {'201': {description: CampaignDTO}, '400': {description: survey has no published version}}
   /api/campaigns/{id}:
@@ -71,7 +71,7 @@ paths:
   /api/campaigns/{id}/share/{action}:
     post: {tags: [campaigns], summary: 'rotate, close or open the link', parameters: [{name: action, in: path, required: true, schema: {type: string, enum: [rotate, close, open]}}, {name: id, in: path, required: true, schema: {type: integer}}], responses: {'200': {description: share info}}}
   /api/campaigns/{id}/results:
-    get: {tags: [campaigns], summary: 'Aggregated by machine name (counts per option, average for ratings, free text)', responses: {'200': {description: CampaignResultsDTO}}}
+    get: {tags: [campaigns], summary: 'Aggregated by machine name (counts per option, average for ratings, free text). questions[].questionType is exact; questions[].type is TEXT for SHORT_TEXT, LONG_TEXT and DATE (legacy contract)', responses: {'200': {description: CampaignResultsDTO}}}
   /api/campaigns/{id}/invites:
     post:
       tags: [campaigns]
