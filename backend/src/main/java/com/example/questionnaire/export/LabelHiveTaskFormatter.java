@@ -47,9 +47,18 @@ public final class LabelHiveTaskFormatter {
     public static Map<String, Object> labelSchema() {
         Map<String, Object> schema = new LinkedHashMap<>();
         List<Map<String, Object>> fields = new ArrayList<>();
-        fields.add(Map.of("name", "sentiment", "type", "single_choice", "classes", DEFAULT_SENTIMENT));
-        fields.add(Map.of("name", "topic", "type", "multi_choice", "classes", DEFAULT_TOPICS));
+        fields.add(field("sentiment", "single_choice", DEFAULT_SENTIMENT));
+        fields.add(field("topic", "multi_choice", DEFAULT_TOPICS));
         schema.put("fields", fields);
         return schema;
+    }
+
+    /** A LinkedHashMap, not Map.of: the key order of a line must not change from one JVM run to the next. */
+    private static Map<String, Object> field(String name, String type, List<String> classes) {
+        Map<String, Object> f = new LinkedHashMap<>();
+        f.put("name", name);
+        f.put("type", type);
+        f.put("classes", classes);
+        return f;
     }
 }

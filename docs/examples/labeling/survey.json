@@ -1,0 +1,75 @@
+{
+  "title": "Product feedback (labeling example)",
+  "intro": "Tell us how the product works for you. Free-text answers are read by a person.",
+  "sections": [
+    {
+      "title": "About you",
+      "questions": [
+        {
+          "qid": "usage",
+          "type": "SINGLE_CHOICE",
+          "text": "How often do you use the product?",
+          "required": true,
+          "options": [
+            {
+              "text": "Daily"
+            },
+            {
+              "text": "Weekly"
+            },
+            {
+              "text": "Monthly"
+            },
+            {
+              "text": "Rarely"
+            }
+          ],
+          "machineName": "usage"
+        },
+        {
+          "qid": "satisfaction",
+          "type": "RATING",
+          "text": "How satisfied are you with the product?",
+          "required": true,
+          "config": {
+            "max": 5
+          },
+          "machineName": "satisfaction"
+        }
+      ]
+    },
+    {
+      "title": "In your words",
+      "questions": [
+        {
+          "qid": "likes",
+          "type": "LONG_TEXT",
+          "text": "What do you like most?",
+          "required": false,
+          "machineName": "likes"
+        },
+        {
+          "qid": "problems",
+          "type": "LONG_TEXT",
+          "text": "What frustrates you or is missing?",
+          "required": false,
+          "machineName": "problems"
+        },
+        {
+          "qid": "recommend",
+          "type": "NPS",
+          "text": "How likely are you to recommend the product to a friend or colleague?",
+          "required": true,
+          "machineName": "recommend"
+        },
+        {
+          "qid": "contact_ok",
+          "type": "YES_NO",
+          "text": "May we contact you about your feedback?",
+          "required": false,
+          "machineName": "contact_ok"
+        }
+      ]
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 # Respondents and share links
 
-People answering a survey need no account. Each campaign has a **share link**:
+People answering a survey need no account. (Since SURVEY-2 a *campaign* is a published survey version sent to people; the link below belongs to the campaign. Questions are the nine types of docs/BUILDER.md, pages, show-if and required flags are handled in the browser and checked again on the server; a hidden question is neither required nor stored.) Each campaign has a **share link**:
 
     https://survey.<zone>/r/<token>
 

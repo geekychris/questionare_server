@@ -4,11 +4,26 @@
 
 # Questionnaire Application
 
-Create survey campaigns (multiple-choice and free-text questions), share them
-with a link, and read the results.
+Build a survey on one page, send it to a list of people as a **campaign** with a
+share link, and read or export the results.
 
-- **Admin UI** (Vaadin, served by the backend at `/`): for users with the
-  `admin` or `creator` role, signed in with OpenID Connect.
+## Concepts
+
+| | |
+|---|---|
+| **Survey** | What you ask: title, intro, sections and questions. Versioned: a **draft** is editable; **publishing** makes that version immutable; editing a published survey starts the next draft. (Before SURVEY-2 this was called a "campaign".) |
+| **Campaign** | A published survey version sent to a list of people: a share link (`/r/<token>`), dates, optional sign-in, a recipient list, a webhook. Pinned to one version until you `upgrade` it. |
+| **Question** | Nine types: single choice, multiple choice, rating (1-5 or 1-10), NPS (0-10), short text, long text, yes/no, date, other (please specify). Required flag, optional **show-if** (one condition on an earlier question) and sections (pages). |
+| **qid / machine name** | `qid` never changes; the snake_case machine name is the column name in exports and is fixed once a question has been published. Every response records the survey version. |
+
+The builder is at `/builder` ([docs/BUILDER.md](docs/BUILDER.md)). Exports for a
+warehouse, big-data tools and LabelHive: [docs/EXPORT.md](docs/EXPORT.md), with a
+working labeling example in [docs/examples/labeling](docs/examples/labeling/README.md).
+Upgrading an existing database: [docs/MIGRATION.md](docs/MIGRATION.md).
+
+- **Admin UI** (Vaadin, served by the backend at `/`): Surveys, Campaigns and
+  Recipient lists, for users with the `admin` or `creator` role, signed in with
+  OpenID Connect (CS-279). The survey builder is `/builder`.
 - **Respondents** need no account: each campaign has an unguessable share link
   `/r/<token>`; a campaign can optionally require sign-in. See
   [docs/RESPONDENTS.md](docs/RESPONDENTS.md).
@@ -108,17 +123,27 @@ instead (docs/RESPONDENTS.md).
 ```
 GET    /api/me                               {username, roles}
 GET    /api/csrf                             {headerName, token}
+GET    /api/surveys                          admin: all; creator: own
+POST   /api/surveys                          {title, template?: event_feedback|product_feedback|nps} -> draft
+GET    /api/surveys/templates                [{name, title, questions}]
+GET    /api/surveys/{id}[?version=n]         the draft if there is one, else the latest version
+PUT    /api/surveys/{id}/draft               replace the draft (400 {errors:[{path,message}]}; 409 once published)
+POST   /api/surveys/{id}/publish             the draft becomes immutable
+POST   /api/surveys/{id}/versions            start the next draft from the latest published version
+POST   /api/surveys/{id}/duplicate           a new survey ("(copy)"), new qids, same machine names
+GET    /api/surveys/{id}/schema              column dictionary + JSON Schema of the exports
 GET    /api/campaigns                        admin: all; creator: own
-POST   /api/campaigns                        {title, description, active, requireLogin, startDate, endDate, questions:[{text, type: MULTIPLE_CHOICE|TEXT, required, orderIndex, options:[{text, orderIndex}]}]}
+POST   /api/campaigns                        {surveyId, name?, versionNo?, startDate?, endDate?, requireLogin?, recipientListId?, webhookUrl?}
 GET    /api/campaigns/{id}
-PUT    /api/campaigns/{id}                   campaign fields only
-PUT    /api/campaigns/{id}/questions         replace all questions (409 once answered)
+PUT    /api/campaigns/{id}                   name, dates, flags, webhook, recipient list
+POST   /api/campaigns/{id}/upgrade           move to the latest published version of the survey
 DELETE /api/campaigns/{id}                   admin
 GET    /api/campaigns/{id}/share             {token, url, open, requireLogin}
 POST   /api/campaigns/{id}/share/rotate|close|open
-GET    /api/campaigns/{id}/results           counts per option, free-text answers
+GET    /api/campaigns/{id}/results           per machine name: counts per option, averages, free text
+GET    /api/campaigns/{id}/export            format=csv|jsonl|labelhive, shape=wide|long, after=, limit=, field=  (docs/EXPORT.md)
 GET    /api/mail/status                      {enabled} (public: only says whether mail is configured)
-POST   /api/campaigns/{id}/invites           {to?: [addresses] or "a@x, b@y", listIds?: [ids], note?, from?} -> {results:[{to, sent, error}], sent, notSent}
+POST   /api/campaigns/{id}/invites           {to?: [addresses] or "a@x, b@y", listIds?: [ids], note?} -> {results:[{to, sent, error}], sent, notSent}; with no addresses the campaign's recipient list
 GET    /api/recipient-lists                  [{id, name, ownerName, size, updatedAt}]  admin: all; creator: own
 POST   /api/recipient-lists                  {name, members?} -> {id, name, ownerName, members:[{email, name}], createdAt, updatedAt}
 GET    /api/recipient-lists/{id}
@@ -128,11 +153,15 @@ POST   /api/recipient-lists/{id}/members     {members}  add
 DELETE /api/recipient-lists/{id}/members     {members}  remove (by address, ignoring case)
 ```
 
+The full contract is `backend/openapi.yaml`. **Breaking change (SURVEY-2):** `/api/campaigns`
+used to be the survey definition (with `questions`); that is now `/api/surveys`, and
+`/api/questions`, `/api/answer-options` and `/api/campaigns/{id}/questions` are gone.
+
 Members are strings (`"sam@example.com"` or `"Sam Lee <sam@example.com>"`) or
 objects `{email, name}`.
 
-Campaign JSON includes `shareToken`, `shareUrl`, `acceptingResponses`,
-`ownerName` and `responseCount`. Respondent endpoints: docs/RESPONDENTS.md.
+Campaign JSON includes `surveyId`, `surveyVersion`, `shareToken`, `shareUrl`,
+`acceptingResponses`, `ownerName` and `responseCount`. Respondent endpoints: docs/RESPONDENTS.md.
 
 ### API tokens
 
@@ -274,6 +303,7 @@ docker compose: copy `.env.example` to `.env` (gitignored), fill it in, then
 ```bash
 cd backend
 ./mvnw test                                  # H2, a stub discovery endpoint (no external network)
+cd src/main/web && npm ci && npm test        # vitest: builder state and UI, show-if, respondent renderer
 ./mvnw -Pproduction -DskipTests package      # jar with the Vaadin production bundle (fetches Node)
 ```
 
