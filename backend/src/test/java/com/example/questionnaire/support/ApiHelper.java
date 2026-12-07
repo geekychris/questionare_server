@@ -64,7 +64,14 @@ public class ApiHelper {
     }
 
     public JsonNode form(String token) throws Exception {
-        return read(mvc.perform(get("/r/" + token + "/form")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        return form(token, null);
+    }
+
+    /** The respondent form, fetched as {@code who} (null: anonymous, like a respondent without an account). */
+    public JsonNode form(String token, RequestPostProcessor who) throws Exception {
+        var req = get("/r/" + token + "/form");
+        if (who != null) req.with(who);
+        return read(mvc.perform(req).andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
     }
 
     /** A submission for the lunch survey: the first option of the choice, and the text. */
