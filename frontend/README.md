@@ -44,3 +44,9 @@ You don’t have to ever use `eject`. The curated feature set is suitable for sm
 You can learn more in the [Create React App documentation](https://facebook.github.io/create-react-app/docs/getting-started).
 
 To learn React, check out the [React documentation](https://reactjs.org/).
+
+## Status (SURVEY-10)
+
+This CRA app is the legacy UI and is not deployed. `react-router-dom` is pinned to
+v6 because CRA 5 / Jest 27 cannot resolve v7 (it needs package.json `exports`).
+Run its tests with `CI=true npx react-scripts test --watchAll=false`; they also run in `cloudstack.build.yaml`.
