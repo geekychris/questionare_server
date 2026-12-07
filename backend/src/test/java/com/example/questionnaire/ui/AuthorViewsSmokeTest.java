@@ -47,12 +47,15 @@ class AuthorViewsSmokeTest extends CampaignFlowBase {
     }
 
     /** Just enough of a UI for components that register download streams (the personal-links CSV anchor). */
+    private static UI heldUi;
+
     private static void currentUi() {
         VaadinSession session = Mockito.mock(VaadinSession.class);
         Mockito.when(session.getResourceRegistry()).thenReturn(new StreamResourceRegistry(session));
         Mockito.when(session.hasLock()).thenReturn(true);
         UI ui = new UI();
         ui.getInternals().setSession(session);
+        heldUi = ui; // Vaadin 24.9 keeps only a WeakReference to the current UI
         UI.setCurrent(ui);
     }
 

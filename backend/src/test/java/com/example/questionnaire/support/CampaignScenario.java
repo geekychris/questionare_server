@@ -22,11 +22,13 @@ public abstract class CampaignScenario extends CampaignFlowBase {
 
     private static Integer oldEntries;
     private static Object oldAttributes;
+    private static Object oldCampaignOpenLink;
 
     @Override
     protected void beforeClean() {
         if (oldEntries == null) {
             oldEntries = jdbc.queryForObject("select count(*) from recipient_list_entries where email = 'old@example.com'", Integer.class);
+            oldCampaignOpenLink = jdbc.queryForList("select open_link_enabled from campaigns where id = 9001").get(0).get("open_link_enabled");
             oldAttributes = jdbc.queryForList("select attributes from recipient_list_entries where email = 'old@example.com'").get(0).get("attributes");
         }
     }
@@ -36,6 +38,11 @@ public abstract class CampaignScenario extends CampaignFlowBase {
         // old rows survived the upgrade and read back with the new column empty
         assertThat(oldEntries).isEqualTo(1);
         assertThat(oldAttributes).isNull();
+        // a campaign that existed before keeps its open link (it relied on it); a new one starts with it off
+        assertThat(oldCampaignOpenLink).isEqualTo(true);
+        JsonNode fresh = campaignWithDefaults(CREATOR);
+        assertThat(fresh.get("openLinkEnabled").asBoolean()).isFalse();
+        mvc.perform(get("/r/" + fresh.get("shareToken").asText())).andExpect(status().isNotFound());
         for (String col : List.of("invite_body", "reminder_days", "open_link_enabled", "allow_edit", "carry_attributes")) {
             assertThat(jdbc.queryForObject("select count(*) from information_schema.columns where lower(table_name) = 'campaigns' and lower(column_name) = ?",
                     Integer.class, col)).as(col).isEqualTo(1);

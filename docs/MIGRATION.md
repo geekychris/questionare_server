@@ -63,8 +63,8 @@ the old app is not possible after this.
 All schema changes are additive and made by `ddl-auto=update` on start (MySQL) or `create-drop` (H2):
 
 * new tables `campaign_recipients`, `recipient_tokens`, `email_suppressions`, `mail_deliveries`;
-* new nullable or defaulted columns: `campaigns` (`invite_*`, `reminder_*`, `thank_you_*`, `open_link_enabled` default
-  true, `allow_edit` default false, `carry_attributes` default false), `recipient_list_entries.attributes`,
+* new nullable or defaulted columns: `campaigns` (`invite_*`, `reminder_*`, `thank_you_*`, `open_link_enabled` (column default
+  true, so existing rows keep their open link; new campaigns are created with it off), `allow_edit` default false, `carry_attributes` default false), `recipient_list_entries.attributes`,
   `user_responses.recipient_id` and `updated_at`.
 
 Existing campaigns, share links, responses, webhooks and exports behave as before (their open link stays on). The

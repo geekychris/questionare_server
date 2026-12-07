@@ -81,6 +81,7 @@ public final class TestData {
         c.setSurveyId(surveyId);
         c.setName("Test campaign");
         c.setRequireLogin(requireLogin);
+        c.setOpenLinkEnabled(true); // new campaigns default to no open link; these tests answer through it
         return campaigns.createCampaign(c, user);
     }
 

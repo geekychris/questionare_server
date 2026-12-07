@@ -312,5 +312,12 @@ class ExportApiTest {
         assertThat(ExportService.csv("=SUM(A1)")).isEqualTo("'=SUM(A1)");
         assertThat(ExportService.csv("-5")).isEqualTo("-5");
         assertThat(ExportService.csv("a,b")).isEqualTo("\"a,b\"");
+        assertThat(ExportService.csv("+1+1")).isEqualTo("'+1+1");
+        assertThat(ExportService.csv("-1+2")).isEqualTo("'-1+2");
+        assertThat(ExportService.csv("@cmd")).isEqualTo("'@cmd");
+        assertThat(ExportService.csv("\t=1+1")).isEqualTo("'\t=1+1");
+        assertThat(ExportService.csv("\r=1+1")).isEqualTo("\"'\r=1+1\"");
+        assertThat(ExportService.csv("-1.5")).isEqualTo("-1.5");
+        assertThat(ExportService.csv("a\t=1")).isEqualTo("a\t=1");
     }
 }

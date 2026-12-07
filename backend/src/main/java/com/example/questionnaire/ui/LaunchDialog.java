@@ -103,7 +103,7 @@ class LaunchDialog extends Dialog {
         thanksBody.setPlaceholder(MessageTemplates.DEFAULT_THANK_YOU_BODY);
         thanksBody.setValue(c.getThankYouBody() == null ? "" : c.getThankYouBody());
 
-        Checkbox open = new Checkbox("Anonymous open link works (rate-limited, with a bot check)", c.getOpenLinkEnabled() == null || c.getOpenLinkEnabled());
+        Checkbox open = new Checkbox("Anonymous open link works (rate-limited, with a bot check)", Boolean.TRUE.equals(c.getOpenLinkEnabled()));
         Checkbox edit = new Checkbox("People may change their answers until the campaign closes", Boolean.TRUE.equals(c.getAllowEdit()));
         Checkbox carry = new Checkbox("Carry list attributes (segment, role, ...) into the responses", Boolean.TRUE.equals(c.getCarryAttributes()));
 

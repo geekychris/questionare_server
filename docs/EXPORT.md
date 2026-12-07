@@ -15,7 +15,7 @@ given through a personal link (the same person always has the same `r-<id>` with
 an email outside the app). **Never an email or a name.** Appended after the answer columns, only when they apply:
 `edited_at` (campaigns that allow edits; empty if never edited) and `attr_<key>` (campaigns with "carry
 attributes": the recipient's list attributes, keys sorted, the same columns on every page).
-Multiple-choice cells are JSON arrays; "other" answers add `<name>_other`. Cells starting with `= + - @` are
+Multiple-choice cells are JSON arrays; "other" answers add `<name>_other`. Cells starting with `= + - @`, a tab or a CR are
 prefixed with `'` so spreadsheets do not run them.
 
 `GET /api/surveys/{id}/schema` is the column dictionary and a JSON Schema across all published versions with

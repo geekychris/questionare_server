@@ -115,8 +115,8 @@ public class LegacyCampaignMigration implements ApplicationRunner {
             Object active = row.get("ACTIVE");
             Object requireLogin = row.get("REQUIRE_LOGIN");
             jdbc.update("insert into campaigns (id, name, survey_version_id, share_token, active, start_date, end_date, "
-                    + "require_login, owner_sub, owner_name, webhook_url, webhook_events, invites_sent, created_at) "
-                    + "select ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ? where not exists (select 1 from campaigns where id = ?)",
+                    + "require_login, owner_sub, owner_name, webhook_url, webhook_events, invites_sent, created_at, open_link_enabled) "
+                    + "select ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, true where not exists (select 1 from campaigns where id = ?)",
                     id, title, id, row.get("SHARE_TOKEN"), truthy(active), row.get("START_DATE"), row.get("END_DATE"),
                     truthy(requireLogin), row.get("OWNER_SUB"), row.get("OWNER_NAME"), row.get("WEBHOOK_URL"),
                     row.get("WEBHOOK_EVENTS"), now, id);

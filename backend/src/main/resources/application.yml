@@ -50,8 +50,13 @@ app:
     throttle-per-minute: ${QUESTIONNAIRE_MAIL_THROTTLE_PER_MINUTE:30}
   # Respondent surface (docs/RESPONDENTS.md): abuse limits for the anonymous open link, per address.
   respondent:
-    # Header carrying the real client address when a proxy sets one (e.g. X-Real-IP); empty = the connection's.
+    # Header carrying the real client address when a proxy sets one (X-Forwarded-For, X-Real-IP). It is read ONLY
+    # when the connection comes from one of trusted-proxies (comma-separated addresses or CIDRs, e.g.
+    # "10.0.0.0/8,192.0.2.1"); empty = the header is ignored and the connection's address is used.
     client-ip-header: ${RESPONDENT_CLIENT_IP_HEADER:}
+    trusted-proxies: ${RESPONDENT_TRUSTED_PROXIES:}
+    # A bot-check stamp is single-use and valid this long.
+    stamp-max-age-seconds: ${RESPONDENT_STAMP_MAX_AGE_SECONDS:3600}
     # Signs the open link's bot-check stamp; random per start when empty.
     secret: ${RESPONDENT_SECRET:}
     bot-check: ${RESPONDENT_BOT_CHECK:true}

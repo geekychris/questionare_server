@@ -394,10 +394,10 @@ public class ExportService {
         return cells.stream().map(ExportService::csv).collect(Collectors.joining(","));
     }
 
-    /** RFC 4180 quoting; also defuses spreadsheet formulas by prefixing a quote to cells starting with = + - @. */
+    /** RFC 4180 quoting; also defuses spreadsheet formulas by prefixing a quote to cells starting with = + - @ tab or CR. */
     static String csv(String s) {
         String v = s == null ? "" : s;
-        if (!v.isEmpty() && "=+-@".indexOf(v.charAt(0)) >= 0 && !v.matches("-?[0-9.]+")) {
+        if (!v.isEmpty() && "=+-@\t\r".indexOf(v.charAt(0)) >= 0 && !v.matches("-?[0-9.]+")) {
             v = "'" + v;
         }
         if (v.contains(",") || v.contains("\"") || v.contains("\n") || v.contains("\r")) {

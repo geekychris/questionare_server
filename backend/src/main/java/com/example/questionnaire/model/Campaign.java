@@ -86,10 +86,14 @@ public class Campaign {
     @Column(name = "thank_you_body", length = 2000)
     private String thankYouBody;
 
-    /** The anonymous {@code /r/<shareToken>} link; on for campaigns that existed before SURVEY-3. */
+    /**
+     * The anonymous {@code /r/<shareToken>} link. Off for new campaigns (one submission per personal link);
+     * on for campaigns that existed before SURVEY-3, which relied on it: the column default backfills
+     * existing rows when the column is added, and the legacy migration sets it explicitly.
+     */
     @Column(name = "open_link_enabled", nullable = false)
     @ColumnDefault("true")
-    private boolean openLinkEnabled = true;
+    private boolean openLinkEnabled = false;
 
     /** A personal link may be used again to change the answers until the campaign closes. */
     @Column(name = "allow_edit", nullable = false)

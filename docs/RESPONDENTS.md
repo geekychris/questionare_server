@@ -91,15 +91,26 @@ to be signed in.
 
 ## Anonymous open link: switch, limits, bot check
 
-`openLinkEnabled` (campaign option, default on for existing campaigns) switches `/r/<token>` off: page, form and
+`openLinkEnabled` (campaign option) switches `/r/<token>` on. It is **off for new campaigns**, so a campaign means
+one submission per personal link; switch it on per campaign (Launch dialog or `"openLinkEnabled": true`) when you want
+an anonymous link. It stays **on** for campaigns that existed before SURVEY-3 and for those created through the old
+`POST /api/campaigns` body with `title` and `questions` (they relied on the share link). When off, page, form and
 submit answer 404 as if the token were unknown. Personal links are not affected.
 
-Per client address and campaign (the connection's address, or the header named by `RESPONDENT_CLIENT_IP_HEADER`,
-e.g. `X-Real-IP`, when a proxy sets one; kept only as a hash in memory). **Set the header only when a reverse proxy
-you control sits in front and overwrites or appends to it**; otherwise a client can send any value and dodge the
-limits. If the header holds a comma-separated list (`X-Forwarded-For`), the **last** entry is used, the one your
-nearest proxy appended, never the first, which the client controls. Without the header the socket address is used
-(behind a proxy that is the proxy's address, so all visitors would share one limit):
+Per client address and campaign (kept only as a hash in memory). The address is the **connection's**. A forwarded
+header is read only when the connection comes from a **trusted proxy**:
+
+* `RESPONDENT_CLIENT_IP_HEADER` names the header (`X-Forwarded-For` or `X-Real-IP`);
+* `RESPONDENT_TRUSTED_PROXIES` lists the proxies, comma-separated addresses or CIDRs (`10.0.0.0/8,192.0.2.1`; IPv4
+  and IPv6, no host names). Empty (the default) means the header is never used.
+
+From any other peer the header is ignored, so a client cannot choose its own address by sending it. With a hop list
+(`X-Forwarded-For: a, b, c`) the rightmost entry that is not itself a trusted proxy is the client; earlier entries are
+whatever the client sent and are not used. A malformed header falls back to the peer's address. Spring's
+`ForwardedHeaderFilter` (`forward-headers-strategy: framework`) rewrites `getRemoteAddr()` from `X-Forwarded-For` for
+every peer, so the app captures the real peer first (`ClientAddressCapture`) and the limiter uses that. Without a
+trusted proxy configured, everyone behind your proxy shares the proxy's budget: set both variables in a proxied
+deployment.
 
 | Limit | Default | Answer |
 |---|---|---|
@@ -107,9 +118,12 @@ nearest proxy appended, never the first, which the client controls. Without the 
 | page and form loads | 60 a minute (`RESPONDENT_LOADS_PER_MINUTE`) | `429` with `Retry-After` |
 
 Bot check (`RESPONDENT_BOT_CHECK`, default on; no third party, so the page's CSP stays `default-src 'none'`):
-`/form` returns a `stamp` (HMAC-SHA256 over the campaign and the issue time, key `RESPONDENT_SECRET` or random per
-start). A submit must echo it, arrive at least `RESPONDENT_MIN_FILL_SECONDS` (3) and at most 24 hours later, and
-leave the hidden field `website` empty. Any failure is a `400` with the same message as other rejected answers, so
+`/form` returns a `stamp` (HMAC-SHA256 over the campaign, the issue time and a random nonce, key `RESPONDENT_SECRET` or random per
+start). A submit must echo it, arrive at least `RESPONDENT_MIN_FILL_SECONDS` (3) and at most
+`RESPONDENT_STAMP_MAX_AGE_SECONDS` (default 3600) later, and leave the hidden field `website` empty. A stamp is
+**single-use**: after an accepted submit it is remembered (in memory, swept once it would have expired anyway, at
+most 100000 kept) and refused again; a rejected attempt does not use it up. To submit again, reload the form for a new
+stamp. Like the rate limits, the used-stamp set is per instance. Any failure is a `400` with the same message as other rejected answers, so
 a bot learns nothing about which check failed. The check sits behind `BotCheck`, which a CAPTCHA can replace.
 
 ## Personal link `/r/k/<token>`

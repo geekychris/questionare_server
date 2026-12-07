@@ -26,11 +26,22 @@ class OpenLinkAbuseTest extends CampaignFlowBase {
         r.add("app.respondent.submits-per-hour", () -> 10);
         r.add("app.respondent.loads-per-minute", () -> 60);
         r.add("app.respondent.guesses-per-minute", () -> 30);
+        r.add("app.respondent.client-ip-header", () -> "X-Forwarded-For");
+        r.add("app.respondent.trusted-proxies", () -> "10.200.0.0/16");
     }
 
     static RequestPostProcessor from(String ip) {
         return r -> {
             r.setRemoteAddr(ip);
+            return r;
+        };
+    }
+
+    /** A request from {@code peer} that also claims, in X-Forwarded-For, to come from {@code claimed}. */
+    static RequestPostProcessor via(String peer, String claimed) {
+        return r -> {
+            r.setRemoteAddr(peer);
+            r.addHeader("X-Forwarded-For", claimed);
             return r;
         };
     }
@@ -67,14 +78,61 @@ class OpenLinkAbuseTest extends CampaignFlowBase {
     void theEleventhSubmitInAnHourFromOneAddressIs429WithRetryAfterAndAnotherAddressIsUnaffected() throws Exception {
         String token = campaign(CREATOR, null).get("shareToken").asText();
         JsonNode form = form(token, "10.2.0.1");
-        Thread.sleep(1100); // the stamp must be older than min-fill-seconds
-        String stamp = form.get("stamp").asText();
+        String[] stamps = new String[12];
+        for (int i = 0; i < stamps.length; i++) stamps[i] = form(token, "10.2.0." + (10 + i)).get("stamp").asText();
+        Thread.sleep(1100); // the stamps must be older than min-fill-seconds
         for (int i = 0; i < 10; i++) {
-            submit(token, "10.2.0.1", form, stamp, "").andExpect(status().isCreated());
+            submit(token, "10.2.0.1", form, stamps[i], "").andExpect(status().isCreated());
         }
-        submit(token, "10.2.0.1", form, stamp, "").andExpect(status().isTooManyRequests())
+        submit(token, "10.2.0.1", form, stamps[10], "").andExpect(status().isTooManyRequests())
                 .andExpect(header().exists("Retry-After"));
-        submit(token, "10.2.0.2", form, stamp, "").andExpect(status().isCreated());
+        submit(token, "10.2.0.2", form, stamps[10], "").andExpect(status().isCreated());
+    }
+
+    @Test
+    void aStampIsSingleUseOverHttp() throws Exception {
+        String token = campaign(CREATOR, null).get("shareToken").asText();
+        JsonNode form = form(token, "10.2.1.1");
+        String stamp = form.get("stamp").asText();
+        Thread.sleep(1100);
+        submit(token, "10.2.1.1", form, stamp, "").andExpect(status().isCreated());
+        submit(token, "10.2.1.1", form, stamp, "").andExpect(status().isBadRequest());
+        submit(token, "10.2.1.2", form, stamp, "").andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void aSpoofedForwardedForFromAnUntrustedPeerDoesNotBypassTheLimits() throws Exception {
+        String token = campaign(CREATOR, null).get("shareToken").asText();
+        JsonNode form = form(token, "10.2.2.1");
+        String[] stamps = new String[12];
+        for (int i = 0; i < stamps.length; i++) stamps[i] = form(token, "10.2.2.1").get("stamp").asText();
+        Thread.sleep(1100);
+        for (int i = 0; i < 10; i++) {
+            mvc.perform(post("/r/" + token + "/responses").with(via("10.2.2.1", "192.0.2." + i)).header("X-Respondent", "1")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(answers(form, "x").replaceFirst("}$", ",\"stamp\":\"" + stamps[i] + "\"}"))).andExpect(status().isCreated());
+        }
+        for (int i = 10; i < 12; i++) {
+            mvc.perform(post("/r/" + token + "/responses").with(via("10.2.2.1", "192.0.2." + (100 + i))).header("X-Respondent", "1")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(answers(form, "x").replaceFirst("}$", ",\"stamp\":\"" + stamps[i] + "\"}"))).andExpect(status().isTooManyRequests());
+        }
+        // token guessing: a new claimed address per guess is still one client
+        for (int i = 0; i < 30; i++) {
+            mvc.perform(get("/r/k/" + String.format("%022d", i) + "/form").with(via("10.4.9.1", "198.51.100." + i))).andExpect(status().isNotFound());
+        }
+        mvc.perform(get("/r/k/" + "9".repeat(22) + "/form").with(via("10.4.9.1", "198.51.100.200"))).andExpect(status().isTooManyRequests());
+    }
+
+    @Test
+    void behindATrustedProxyEachForwardedClientHasItsOwnBudget() throws Exception {
+        for (int i = 0; i < 30; i++) {
+            mvc.perform(get("/r/k/" + String.format("%022d", i) + "/form").with(via("10.200.0.1", "203.0.113.1"))).andExpect(status().isNotFound());
+        }
+        mvc.perform(get("/r/k/" + "9".repeat(22) + "/form").with(via("10.200.0.1", "203.0.113.1"))).andExpect(status().isTooManyRequests());
+        // a forged leading entry does not help, and another real client is unaffected
+        mvc.perform(get("/r/k/" + "9".repeat(22) + "/form").with(via("10.200.0.1", "1.1.1.1, 203.0.113.1"))).andExpect(status().isTooManyRequests());
+        mvc.perform(get("/r/k/" + "9".repeat(22) + "/form").with(via("10.200.0.1", "203.0.113.2"))).andExpect(status().isNotFound());
     }
 
     @Test
@@ -97,8 +155,9 @@ class OpenLinkAbuseTest extends CampaignFlowBase {
         String other = campaign(CREATOR, "\"name\":\"other\"").get("shareToken").asText();
         String otherStamp = form(other, ip).get("stamp").asText();
         submit(token, ip, form, otherStamp, "").andExpect(status().isBadRequest());
-        // and the good one still does
+        // and the good one still does, once
         submit(token, ip, form, stamp, "").andExpect(status().isCreated());
+        submit(token, ip, form, stamp, "").andExpect(status().isBadRequest());
     }
 
     @Test

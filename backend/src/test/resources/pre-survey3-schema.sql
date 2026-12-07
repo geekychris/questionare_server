@@ -14,6 +14,7 @@ CREATE TABLE campaigns (
   start_date DATETIME(6), end_date DATETIME(6), active BIT NOT NULL, share_token VARCHAR(64), require_login BIT NOT NULL DEFAULT 0,
   owner_sub VARCHAR(128), owner_name VARCHAR(128), webhook_url VARCHAR(512), webhook_events VARCHAR(128),
   recipient_list_id BIGINT, invites_sent INT, created_at DATETIME(6), CONSTRAINT uk_campaign_share_token UNIQUE (share_token));
+INSERT INTO campaigns (id, name, survey_version_id, active, share_token, require_login, created_at) VALUES (9001, 'Before SURVEY-3', 1, 1, 'PRESURVEY3TOKEN0000000', 0, '2026-01-01 10:00:00');
 CREATE TABLE user_responses (
   id BIGINT AUTO_INCREMENT PRIMARY KEY, question_id BIGINT NOT NULL, user_id VARCHAR(255) NOT NULL, text_response VARCHAR(2000),
   numeric_response DOUBLE, selected_option_id BIGINT, submission_date DATETIME(6) NOT NULL, submission_id VARCHAR(128),

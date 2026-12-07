@@ -187,6 +187,7 @@ public class CampaignService {
         create.setEndDate(dto.getEndDate());
         create.setWebhookUrl(dto.getWebhookUrl());
         create.setWebhookEvents(dto.getWebhookEvents());
+        create.setOpenLinkEnabled(true); // the old API's share link is the open link
         CampaignDTO out = createCampaign(create, user);
         Campaign saved = campaignRepository.findById(out.getId()).orElseThrow();
         out.setQuestions(saved.getSurveyVersion().questions().stream().map(q -> {

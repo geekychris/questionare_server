@@ -38,7 +38,7 @@ Options per campaign:
 
 | Option | Default | |
 |---|---|---|
-| Anonymous open link (`openLinkEnabled`) | on for campaigns that existed before; on for new ones | when off, `/r/<token>` answers 404 as if unknown; personal links keep working |
+| Anonymous open link (`openLinkEnabled`) | off for new campaigns; on for campaigns that existed before SURVEY-3 | when off, `/r/<token>` answers 404 as if unknown; personal links keep working |
 | Change answers until close (`allowEdit`) | off | the personal link can be used again; the answers are replaced, the `submission_id` stays |
 | Carry attributes (`carryAttributes`) | off | list attributes appear as `attr_<key>` columns and `data.attributes` in the exports |
 
@@ -67,7 +67,9 @@ and returns 202. A background worker (every 5 s) sends them through the site's m
 * throttled to `QUESTIONNAIRE_MAIL_THROTTLE_PER_MINUTE` (30) messages a minute, on top of the hourly limits of the mail
   service (a "too many this hour" answer re-queues the row without using an attempt);
 * transient failures are retried after 1, 5 and 30 minutes, then the row is `FAILED` (4 attempts); an invalid
-  address or a permanent SMTP rejection (5xx) fails at once and marks the person `BOUNCED`;
+  address or a permanent SMTP rejection (5xx) fails at once and marks the person `BOUNCED`. `BOUNCED` only
+  catches what the SMTP server says while we hand the message over (a synchronous 5xx); asynchronous bounces and
+  delivery reports that arrive later as mail are not read, so an address can be `SENT` and still never arrive;
 * before each send it re-checks that the campaign is still open and the address not opted out (`SKIPPED`,
   `SKIPPED_OPTOUT`);
 * each message gets **fresh** tokens (a reminder never breaks the link in the invite), a `List-Unsubscribe` and

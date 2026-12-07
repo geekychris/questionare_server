@@ -125,6 +125,11 @@ public abstract class CampaignFlowBase {
         return api.lunchCampaign(who, extra);
     }
 
+    /** Same, posted without the test default of an open link, so the real defaults apply. */
+    protected JsonNode campaignWithDefaults(RequestPostProcessor who) throws Exception {
+        return api.campaignAsPosted(who, api.publishedSurvey(who, ApiHelper.LUNCH), null);
+    }
+
     protected JsonNode sync(RequestPostProcessor who, long campaignId, long... listIds) throws Exception {
         String ids = String.join(",", Arrays.stream(listIds).mapToObj(String::valueOf).toList());
         return body(mvc.perform(post("/api/campaigns/" + campaignId + "/recipients/sync").with(who).with(csrf())
