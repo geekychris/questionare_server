@@ -33,7 +33,7 @@ The backend (`backend/`) is the whole deployed app: Java 17+, Spring Boot 3.5,
 Spring Security OAuth2 client, Spring Data JPA, Vaadin 24.9, MySQL (H2 for
 tests and the dev profile). `frontend/` holds an older React/MUI SPA over the
 same API; it is **not deployed** and is unmaintained (its "take survey" page
-used an endpoint that no longer exists — respondents use `/r/<token>`).
+used an endpoint that no longer exists — respondents use `/r/<token>`). Its `react-router-dom` is pinned to v6 because CRA 5 / Jest 27 cannot resolve v7; its smoke test runs in `cloudstack.build.yaml`.
 
 ## Authentication
 
