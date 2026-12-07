@@ -61,6 +61,38 @@ public class RecipientListController {
         return ResponseEntity.noContent().build();
     }
 
+    /**
+     * Creates a list from CSV (header: name,email plus any attribute columns). The body is the CSV
+     * ({@code text/csv} or text/plain, with {@code ?name=}), or a multipart upload with a {@code file}
+     * part and a {@code name} field. Answers {list, imported, duplicates, errors[]}; bad rows are
+     * listed, the rest imported.
+     */
+    @PostMapping(value = "/import", consumes = {"text/csv", "text/plain"})
+    public RecipientListService.Imported importCsv(@RequestParam String name, @RequestBody String csv, Authentication auth) {
+        return lists.importCsv(name, limited(csv), CurrentUser.from(auth));
+    }
+
+    @PostMapping(value = "/import", consumes = org.springframework.http.MediaType.MULTIPART_FORM_DATA_VALUE)
+    public RecipientListService.Imported importUpload(@RequestParam String name, @RequestParam("file") org.springframework.web.multipart.MultipartFile file,
+                                                      Authentication auth) throws java.io.IOException {
+        return lists.importCsv(name, limited(new String(file.getBytes(), java.nio.charset.StandardCharsets.UTF_8)), CurrentUser.from(auth));
+    }
+
+    @GetMapping(value = "/{id}/export.csv", produces = "text/csv")
+    public ResponseEntity<String> exportCsv(@PathVariable Long id, Authentication auth) {
+        return ResponseEntity.ok().contentType(new org.springframework.http.MediaType("text", "csv", java.nio.charset.StandardCharsets.UTF_8))
+                .cacheControl(org.springframework.http.CacheControl.noStore())
+                .header("Content-Disposition", "attachment; filename=\"recipient-list-" + id + ".csv\"")
+                .body(lists.exportCsv(id, CurrentUser.from(auth)));
+    }
+
+    private static String limited(String csv) {
+        if (csv != null && csv.length() > 2_000_000) {
+            throw new ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE, "the CSV is larger than 2 MB");
+        }
+        return csv;
+    }
+
     @PostMapping("/{id}/members")
     public Detail add(@PathVariable Long id, @RequestBody MembersRequest req, Authentication auth) {
         return lists.addMembers(id, members(req.members()), CurrentUser.from(auth));
@@ -80,7 +112,16 @@ public class RecipientListController {
             } else if (o instanceof Map<?, ?> m) {
                 Object email = m.get("email");
                 Object name = m.get("name");
-                out.add(new Member(email == null ? null : String.valueOf(email), name == null ? null : String.valueOf(name)));
+                Map<String, String> attrs = null;
+                if (m.get("attributes") instanceof Map<?, ?> a) {
+                    attrs = new java.util.LinkedHashMap<>();
+                    for (var e : a.entrySet()) {
+                        attrs.put(String.valueOf(e.getKey()), e.getValue() == null ? "" : String.valueOf(e.getValue()));
+                    }
+                } else if (m.get("attributes") != null) {
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "attributes is an object of text values");
+                }
+                out.add(new Member(email == null ? null : String.valueOf(email), name == null ? null : String.valueOf(name), attrs));
             } else if (o != null) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "members are strings or {email, name}");
             }

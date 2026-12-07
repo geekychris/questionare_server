@@ -10,7 +10,13 @@ import java.util.List;
  * rating, NPS, yes/no and date: {@code value} ("4", "yes", "2026-12-31"); text: {@code text}.
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
-public record Submission(List<Answer> answers) {
+public record Submission(List<Answer> answers, String stamp, String website) {
+
+    /** Answers only (no bot-check fields), for callers and tests that build a submission directly. */
+    public Submission(List<Answer> answers) {
+        this(answers, null, null);
+    }
+
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record Answer(Long questionId, Long optionId, String text, List<Long> optionIds, String value, String otherText) {

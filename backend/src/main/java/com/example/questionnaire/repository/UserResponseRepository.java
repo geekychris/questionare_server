@@ -45,4 +45,11 @@ public interface UserResponseRepository extends JpaRepository<UserResponse, Long
     @Modifying
     @Query("delete from UserResponse r where r.surveyVersion.survey.id = :surveyId")
     int deleteBySurveyId(@Param("surveyId") Long surveyId);
+
+    @Modifying
+    @Query("delete from UserResponse r where r.submissionId = :submissionId")
+    int deleteBySubmissionId(@Param("submissionId") String submissionId);
+
+    @Query("select count(distinct r.submissionId) from UserResponse r where r.campaign.id = :campaignId and r.recipientId is not null")
+    long countPersonalSubmissions(@Param("campaignId") Long campaignId);
 }

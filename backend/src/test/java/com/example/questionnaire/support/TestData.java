@@ -31,7 +31,8 @@ public final class TestData {
 
     /** Deletes every response, delivery, campaign and survey (child tables first). */
     public static void clean(JdbcTemplate jdbc) {
-        for (String t : new String[]{"user_responses", "webhook_deliveries", "campaigns", "answer_options", "questions",
+        for (String t : new String[]{"user_responses", "mail_deliveries", "recipient_tokens", "campaign_recipients", "email_suppressions",
+                "webhook_deliveries", "campaigns", "answer_options", "questions",
                 "sections", "survey_versions", "surveys"}) {
             jdbc.update("delete from " + t);
         }

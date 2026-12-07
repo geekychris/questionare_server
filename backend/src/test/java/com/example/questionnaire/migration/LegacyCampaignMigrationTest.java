@@ -77,6 +77,19 @@ class LegacyCampaignMigrationTest {
     }
 
     @Test
+    void migratedCampaignsGetTheSurvey3DefaultsAndTheOldShareLinkKeepsWorking() throws Exception {
+        for (long id : new long[]{1, 2}) {
+            Map<String, Object> c = jdbc.queryForMap("select * from campaigns where id = ?", id);
+            assertThat(c.get("OPEN_LINK_ENABLED")).isEqualTo(true);
+            assertThat(c.get("ALLOW_EDIT")).isEqualTo(false);
+            assertThat(c.get("CARRY_ATTRIBUTES")).isEqualTo(false);
+            assertThat(c.get("INVITE_BODY")).isNull();
+        }
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/r/AAAAAAAAAAAAAAAAAAAAAA/form"))
+                .andExpect(status().isOk());
+    }
+
+    @Test
     void legacyTableIsKept() {
         assertThat(jdbc.queryForObject("select count(*) from legacy_campaigns", Integer.class)).isEqualTo(2);
         assertThat(jdbc.queryForObject("select count(*) from schema_migrations where id = ?", Integer.class,

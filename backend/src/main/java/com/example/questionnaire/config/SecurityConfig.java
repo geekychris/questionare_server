@@ -74,7 +74,10 @@ public class SecurityConfig extends VaadinWebSecurity {
     public static final RequestMatcher API_REQUESTS = new OrRequestMatcher(
             antMatcher("/api/**"),
             antMatcher("/r/*/form"),
-            antMatcher("/r/*/responses"));
+            antMatcher("/r/*/responses"),
+            antMatcher("/r/k/*/form"),
+            antMatcher("/r/k/*/draft"),
+            antMatcher("/r/k/*/responses"));
 
     private final OidcSettings oidc;
     private final ObjectProvider<ClientRegistrationRepository> registrations;
@@ -113,6 +116,8 @@ public class SecurityConfig extends VaadinWebSecurity {
                 // The survey builder page and its modules: signed-in admins and creators only.
                 .requestMatchers(antMatcher("/builder"), antMatcher("/builder/**")).hasAnyRole("ADMIN", "CREATOR")
                 .requestMatchers(antMatcher("/api/responses/**")).hasRole("ADMIN")
+                // The opt-out list: creators may add an address (POST), only admins read or remove entries.
+                .requestMatchers(antMatcher(HttpMethod.GET, "/api/suppressions"), antMatcher(HttpMethod.DELETE, "/api/suppressions/**")).hasRole("ADMIN")
                 .requestMatchers(antMatcher("/api/**")).hasAnyRole("ADMIN", "CREATOR")
                 // Admin UI routes (Vaadin views also carry @RolesAllowed).
                 .requestMatchers(antMatcher("/"), antMatcher("/campaigns/**"), antMatcher("/surveys/**")).hasAnyRole("ADMIN", "CREATOR"));
@@ -127,6 +132,10 @@ public class SecurityConfig extends VaadinWebSecurity {
         http.addFilterBefore(new ApiTokenFilter(apiTokens), CsrfFilter.class);
         http.csrf(c -> c.ignoringRequestMatchers(
                 antMatcher(HttpMethod.POST, "/r/*/responses"),
+                // Personal links (SURVEY-3): same header-and-JSON rule; the unsubscribe post is authorised by its secret token.
+                antMatcher(HttpMethod.POST, "/r/k/*/responses"),
+                antMatcher(HttpMethod.PUT, "/r/k/*/draft"),
+                antMatcher(HttpMethod.POST, "/r/u/*"),
                 request -> Boolean.TRUE.equals(request.getAttribute(ApiTokenFilter.ATTRIBUTE))));
 
         http.headers(h -> h.frameOptions(f -> f.sameOrigin()));

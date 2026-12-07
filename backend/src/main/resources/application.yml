@@ -44,6 +44,21 @@ app:
     from-name: ${QUESTIONNAIRE_MAIL_FROM_NAME:Surveys}
     reply-to: ${QUESTIONNAIRE_MAIL_REPLY_TO:}
     password-file: ${QUESTIONNAIRE_MAIL_PASSWORD_FILE:/var/run/questionnaire/smtp/password}
+    # Campaign sending (docs/CAMPAIGNS.md): the delivery worker drains the outbox at most
+    # throttle-per-minute messages a minute (on top of the hourly limits); reminders are queued hourly.
+    worker-enabled: ${QUESTIONNAIRE_MAIL_WORKER_ENABLED:true}
+    throttle-per-minute: ${QUESTIONNAIRE_MAIL_THROTTLE_PER_MINUTE:30}
+  # Respondent surface (docs/RESPONDENTS.md): abuse limits for the anonymous open link, per address.
+  respondent:
+    # Header carrying the real client address when a proxy sets one (e.g. X-Real-IP); empty = the connection's.
+    client-ip-header: ${RESPONDENT_CLIENT_IP_HEADER:}
+    # Signs the open link's bot-check stamp; random per start when empty.
+    secret: ${RESPONDENT_SECRET:}
+    bot-check: ${RESPONDENT_BOT_CHECK:true}
+    min-fill-seconds: ${RESPONDENT_MIN_FILL_SECONDS:3}
+    submits-per-hour: ${RESPONDENT_SUBMITS_PER_HOUR:10}
+    loads-per-minute: ${RESPONDENT_LOADS_PER_MINUTE:60}
+    guesses-per-minute: ${RESPONDENT_GUESSES_PER_MINUTE:30}
   # Campaign webhooks (README "Webhooks"): off unless both are set. allowed-hosts: exact hosts or
   # leading-dot suffixes, comma-separated; secret signs X-Questionnaire-Signature.
   webhooks:

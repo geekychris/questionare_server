@@ -4,7 +4,9 @@ import com.example.questionnaire.model.Campaign;
 import com.example.questionnaire.security.CurrentUser;
 import com.example.questionnaire.webhook.WebhookService;
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -21,11 +23,9 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
-import org.springframework.web.util.HtmlUtils;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Map;
 import java.util.Set;
@@ -48,46 +48,47 @@ public class RespondentController {
 
     static final int MAX_BODY = 64 * 1024;
     static final String DONE_COOKIE = "qr_done";
-    private static final Set<String> ASSETS = Set.of("respond.js", "respond.css", "render.js", "showif.js");
-    private static final String CSP = "default-src 'none'; script-src 'self'; style-src 'self'; "
-            + "connect-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'";
+    private static final Set<String> ASSETS = Set.of("respond.js", "respondCore.js", "respond.css", "render.js", "showif.js");
 
     private final RespondentService service;
     private final ObjectMapper json;
     private final WebhookService webhooks;
+    private final AbuseGuard guard;
+    private final BotCheck botCheck;
 
-    public RespondentController(RespondentService service, ObjectMapper json, WebhookService webhooks) {
+    public RespondentController(RespondentService service, ObjectMapper json, WebhookService webhooks,
+                                AbuseGuard guard, BotCheck botCheck) {
         this.service = service;
         this.json = json;
         this.webhooks = webhooks;
+        this.guard = guard;
+        this.botCheck = botCheck;
     }
 
     @GetMapping(value = "/r/{token}", produces = MediaType.TEXT_HTML_VALUE)
-    public ResponseEntity<String> page(@PathVariable String token, Authentication auth) {
+    public ResponseEntity<String> page(@PathVariable String token, Authentication auth, HttpServletRequest request) {
         Campaign c;
         try {
             c = service.open(token);
         } catch (ResponseStatusException e) {
-            return html(HttpStatus.valueOf(e.getStatusCode().value()), errorPage(e));
+            return RespondentPages.html(HttpStatus.valueOf(e.getStatusCode().value()), RespondentPages.errorPage(e.getStatusCode().value()));
         }
+        guard.load(request, c.getId());
         requireLoginIfNeeded(c, auth);
         String title = service.form(token).title();
-        String body = "<!doctype html><html lang=en><head><meta charset=utf-8>"
-                + "<meta name=viewport content=\"width=device-width, initial-scale=1\">"
-                + "<meta name=referrer content=no-referrer>"
-                + "<title>" + HtmlUtils.htmlEscape(title) + "</title>"
-                + "<link rel=stylesheet href=\"/r/assets/respond.css\"></head><body>"
-                + "<main id=app data-token=\"" + HtmlUtils.htmlEscape(token) + "\">"
-                + "<h1>" + HtmlUtils.htmlEscape(title) + "</h1><p>Loading…</p></main>"
-                + "<noscript>This survey needs JavaScript.</noscript>"
-                + "<script type=module src=\"/r/assets/respond.js\"></script></body></html>";
-        return html(HttpStatus.OK, body);
+        return RespondentPages.html(HttpStatus.OK, RespondentPages.surveyPage(title, "data-token", token));
     }
 
     @GetMapping(value = "/r/{token}/form", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<RespondentForm> form(@PathVariable String token, Authentication auth) {
-        requireLoginIfNeeded(service.open(token), auth);
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.form(token));
+    public ResponseEntity<JsonNode> form(@PathVariable String token, Authentication auth, HttpServletRequest request) {
+        Campaign c = service.open(token);
+        guard.load(request, c.getId());
+        requireLoginIfNeeded(c, auth);
+        ObjectNode form = json.valueToTree(service.form(token));
+        if (botCheck.enabled()) {
+            form.put("stamp", botCheck.stamp(c.getId()));
+        }
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(form);
     }
 
     @PostMapping("/r/{token}/responses")
@@ -112,6 +113,7 @@ public class RespondentController {
             throw new ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE, "body too large");
         }
         Campaign c = service.open(token);
+        guard.submit(request, c.getId());
         requireLoginIfNeeded(c, auth);
 
         byte[] raw;
@@ -128,6 +130,10 @@ public class RespondentController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "malformed JSON");
         }
 
+        // Bot check: same answer as a validation failure, so a bot learns nothing about which check failed.
+        if (!botCheck.accept(c.getId(), submission == null ? null : submission.stamp(), submission == null ? null : submission.website())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "the answers could not be accepted; please reload the page and try again");
+        }
         String respondentId;
         if (c.isRequireLogin()) {
             // One response per signed-in user.
@@ -204,22 +210,5 @@ public class RespondentController {
             }
         }
         return false;
-    }
-
-    private static String errorPage(ResponseStatusException e) {
-        String msg = e.getStatusCode().value() == 410 ? "This survey is closed and no longer accepts answers."
-                : "This survey link is not valid.";
-        return "<!doctype html><html lang=en><head><meta charset=utf-8>"
-                + "<meta name=viewport content=\"width=device-width, initial-scale=1\">"
-                + "<title>Survey</title><link rel=stylesheet href=\"/r/assets/respond.css\"></head>"
-                + "<body><main><h1>Survey unavailable</h1><p>" + msg + "</p></main></body></html>";
-    }
-
-    private static ResponseEntity<String> html(HttpStatus status, String body) {
-        return ResponseEntity.status(status)
-                .contentType(new MediaType(MediaType.TEXT_HTML, StandardCharsets.UTF_8))
-                .cacheControl(CacheControl.noStore())
-                .header("Content-Security-Policy", CSP)
-                .body(body);
     }
 }

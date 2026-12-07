@@ -11,6 +11,11 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 import org.springframework.web.server.ResponseStatusException;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -42,13 +47,31 @@ public class RecipientListService {
     private final RecipientListRepository repo;
     private final Clock clock;
 
-    public RecipientListService(RecipientListRepository repo) {
+    private final SuppressionService suppressions;
+    private final ObjectMapper json = new ObjectMapper();
+
+    public RecipientListService(RecipientListRepository repo, SuppressionService suppressions) {
         this.repo = repo;
+        this.suppressions = suppressions;
         this.clock = Clock.systemUTC();
     }
 
-    /** A member as given: email plus optional display name. */
-    public record Member(String email, String name) { }
+    /**
+     * A member as given: email, optional display name and optional attributes (company, role, segment...).
+     * {@code optedOut} is only filled when a list is read.
+     */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record Member(String email, String name,
+                         @JsonInclude(JsonInclude.Include.NON_EMPTY) Map<String, String> attributes,
+                         Boolean optedOut) {
+        public Member(String email, String name) {
+            this(email, name, null, null);
+        }
+
+        public Member(String email, String name, Map<String, String> attributes) {
+            this(email, name, attributes, null);
+        }
+    }
 
     public record Summary(Long id, String name, String ownerName, int size, LocalDateTime updatedAt) { }
 
@@ -59,7 +82,7 @@ public class RecipientListService {
     public List<Summary> list(CurrentUser user) {
         requireManager(user);
         List<RecipientList> all = user.isAdmin() ? repo.findAllByOrderByNameAsc() : repo.findByOwnerSubOrderByNameAsc(user.id());
-        return all.stream().map(RecipientListService::summary).toList();
+        return all.stream().map(this::summary).toList();
     }
 
     @Transactional(readOnly = true)
@@ -132,6 +155,37 @@ public class RecipientListService {
         repo.delete(load(id, user));
     }
 
+    /** Imports CSV text as a new list (name unique per owner); returns the list and what was skipped. */
+    public record Imported(Detail list, int imported, int duplicates, List<CsvRecipientParser.RowError> errors) { }
+
+    @Transactional
+    public Imported importCsv(String name, String csv, CurrentUser user) {
+        CsvRecipientParser.Result r = CsvRecipientParser.parse(csv);
+        Detail d = create(name, r.members(), user);
+        return new Imported(d, r.members().size(), r.duplicates(), r.errors());
+    }
+
+    /** The members as CSV text (name,email,attributes...), cells guarded against spreadsheet formulas. */
+    @Transactional(readOnly = true)
+    public String exportCsv(Long id, CurrentUser user) {
+        Detail d = get(id, user);
+        List<String> keys = new ArrayList<>();
+        for (Member m : d.members()) {
+            if (m.attributes() != null) m.attributes().keySet().forEach(k -> { if (!keys.contains(k)) keys.add(k); });
+        }
+        StringBuilder b = new StringBuilder("name,email");
+        keys.forEach(k -> b.append(',').append(k));
+        b.append("\r\n");
+        for (Member m : d.members()) {
+            List<String> cells = new ArrayList<>();
+            cells.add(m.name() == null ? "" : m.name());
+            cells.add(m.email());
+            for (String k : keys) cells.add(m.attributes() == null ? "" : m.attributes().getOrDefault(k, ""));
+            b.append(com.example.questionnaire.export.ExportService.joinCsv(cells)).append("\r\n");
+        }
+        return b.toString();
+    }
+
     /** The addresses on the given lists, in order, for invites (404 for any list the caller can't see). */
     @Transactional(readOnly = true)
     public List<String> addresses(Collection<Long> ids, CurrentUser user) {
@@ -160,12 +214,13 @@ public class RecipientListService {
                 continue;
             }
             String name = cleanMemberName(m.name());
+            Map<String, String> attrs = cleanAttributes(m.attributes());
             String key = email.toLowerCase(Locale.ROOT);
             Member prev = seen.get(key);
             if (prev == null) {
-                seen.put(key, new Member(email, name));
+                seen.put(key, new Member(email, name, attrs));
             } else if (prev.name() == null && name != null) {
-                seen.put(key, new Member(prev.email(), name));
+                seen.put(key, new Member(prev.email(), name, prev.attributes()));
             }
         }
         if (!bad.isEmpty()) {
@@ -229,17 +284,59 @@ public class RecipientListService {
         return n.length() > MAX_NAME ? n.substring(0, MAX_NAME) : n;
     }
 
-    private static List<RecipientList.Entry> toEntries(List<Member> members) {
-        return new ArrayList<>(members.stream().map(m -> new RecipientList.Entry(m.email(), m.name())).toList());
+    /** Attribute keys [a-z0-9_]{1,40}, at most 20, values at most 200 characters; anything else is a 400. */
+    static Map<String, String> cleanAttributes(Map<String, String> in) {
+        if (in == null || in.isEmpty()) return null;
+        if (in.size() > CsvRecipientParser.MAX_ATTRIBUTES) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "at most " + CsvRecipientParser.MAX_ATTRIBUTES + " attributes per member");
+        }
+        Map<String, String> out = new LinkedHashMap<>();
+        for (var e : in.entrySet()) {
+            String k = e.getKey() == null ? "" : e.getKey().trim().toLowerCase(Locale.ROOT);
+            if (!k.matches("[a-z0-9_]{1,40}")) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "attribute names use letters, digits and _ (up to 40)");
+            }
+            String v = e.getValue() == null ? "" : e.getValue().replaceAll("[\\p{Cntrl}]+", " ").replaceAll("\\s+", " ").trim();
+            if (v.length() > CsvRecipientParser.MAX_VALUE) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "attribute values are at most " + CsvRecipientParser.MAX_VALUE + " characters");
+            }
+            if (!v.isEmpty()) out.put(k, v);
+        }
+        return out.isEmpty() ? null : out;
     }
 
-    private static Summary summary(RecipientList l) {
+    private List<RecipientList.Entry> toEntries(List<Member> members) {
+        return new ArrayList<>(members.stream().map(m -> new RecipientList.Entry(m.email(), m.name(), writeAttrs(m.attributes()))).toList());
+    }
+
+    private String writeAttrs(Map<String, String> attrs) {
+        if (attrs == null || attrs.isEmpty()) return null;
+        try {
+            return json.writeValueAsString(attrs);
+        } catch (JsonProcessingException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** The attributes stored on a list entry or recipient (JSON text); empty when none or unreadable. */
+    public static Map<String, String> readAttrs(String text) {
+        if (text == null || text.isBlank()) return Map.of();
+        try {
+            return new ObjectMapper().readValue(text, new TypeReference<LinkedHashMap<String, String>>() { });
+        } catch (JsonProcessingException e) {
+            return Map.of();
+        }
+    }
+
+    private Summary summary(RecipientList l) {
         return new Summary(l.getId(), l.getName(), l.getOwnerName(), l.getEntries().size(), l.getUpdatedAt());
     }
 
-    private static Detail detail(RecipientList l) {
+    private Detail detail(RecipientList l) {
+        Set<String> out = suppressions.suppressedAmong(l.getEntries().stream().map(RecipientList.Entry::getEmail).toList());
         return new Detail(l.getId(), l.getName(), l.getOwnerName(),
-                l.getEntries().stream().map(e -> new Member(e.getEmail(), e.getName())).toList(),
+                l.getEntries().stream().map(e -> new Member(e.getEmail(), e.getName(), readAttrs(e.getAttributes()),
+                        out.contains(e.getEmail().toLowerCase(Locale.ROOT)))).toList(),
                 l.getCreatedAt(), l.getUpdatedAt());
     }
 }

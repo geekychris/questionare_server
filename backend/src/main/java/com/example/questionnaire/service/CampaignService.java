@@ -2,6 +2,7 @@ package com.example.questionnaire.service;
 
 import com.example.questionnaire.dto.CampaignDTO;
 import com.example.questionnaire.dto.CampaignResultsDTO;
+import com.example.questionnaire.mail.MessageTemplates;
 import com.example.questionnaire.model.AnswerOption;
 import com.example.questionnaire.model.Campaign;
 import com.example.questionnaire.model.Question;
@@ -52,12 +53,21 @@ public class CampaignService {
     private final WebhookDeliveryRepository webhookDeliveries;
     private final ApplicationEventPublisher events;
     private final SurveyService surveyService;
+    private final com.example.questionnaire.repository.RecipientTokenRepository recipientTokens;
+    private final com.example.questionnaire.repository.MailDeliveryRepository mailDeliveries;
+    private final com.example.questionnaire.repository.CampaignRecipientRepository campaignRecipients;
 
     public CampaignService(CampaignRepository campaignRepository, SurveyRepository surveys,
                            UserResponseRepository responseRepository, RecipientListRepository recipientLists,
                            @Value("${app.public-url:}") String publicUrl, WebhookProperties webhookProps,
                            WebhookDeliveryRepository webhookDeliveries, ApplicationEventPublisher events,
-                           SurveyService surveyService) {
+                           SurveyService surveyService,
+                           com.example.questionnaire.repository.RecipientTokenRepository recipientTokens,
+                           com.example.questionnaire.repository.MailDeliveryRepository mailDeliveries,
+                           com.example.questionnaire.repository.CampaignRecipientRepository campaignRecipients) {
+        this.recipientTokens = recipientTokens;
+        this.mailDeliveries = mailDeliveries;
+        this.campaignRecipients = campaignRecipients;
         this.events = events;
         this.surveyService = surveyService;
         this.campaignRepository = campaignRepository;
@@ -124,6 +134,7 @@ public class CampaignService {
         if (StringUtils.hasText(dto.getWebhookUrl())) {
             WebhookService.apply(webhookProps, c, dto.getWebhookUrl(), dto.getWebhookEvents());
         }
+        applyOptions(c, dto);
         return convertToDTO(campaignRepository.save(c));
     }
 
@@ -227,7 +238,62 @@ public class CampaignService {
             c.setRecipientListId(dto.getRecipientListId() <= 0 ? null : checkList(dto.getRecipientListId(), user));
         }
         WebhookService.apply(webhookProps, c, dto.getWebhookUrl(), dto.getWebhookEvents());
+        applyOptions(c, dto);
         return convertToDTO(campaignRepository.save(c));
+    }
+
+    /** {@code PUT /api/campaigns/{id}/messages}: messages and link options only. */
+    @Transactional
+    public CampaignDTO updateMessages(Long id, CampaignDTO dto, CurrentUser user) {
+        Campaign c = load(id, user);
+        applyOptions(c, dto);
+        return convertToDTO(campaignRepository.save(c));
+    }
+
+    /** Validates and applies the SURVEY-3 fields that are present (null = unchanged, "" = default). */
+    private static void applyOptions(Campaign c, CampaignDTO dto) {
+        if (dto.getOpenLinkEnabled() != null) c.setOpenLinkEnabled(dto.getOpenLinkEnabled());
+        if (dto.getAllowEdit() != null) c.setAllowEdit(dto.getAllowEdit());
+        if (dto.getCarryAttributes() != null) c.setCarryAttributes(dto.getCarryAttributes());
+        if (dto.getInviteSubject() != null) {
+            MessageTemplates.validate("invite subject", dto.getInviteSubject(), MessageTemplates.MAX_SUBJECT, false);
+            c.setInviteSubject(blankToNull(dto.getInviteSubject()));
+        }
+        if (dto.getInviteBody() != null) {
+            MessageTemplates.validate("invite body", dto.getInviteBody(), MessageTemplates.MAX_BODY, true);
+            c.setInviteBody(blankToNull(dto.getInviteBody()));
+        }
+        if (dto.getReminderSubject() != null) {
+            MessageTemplates.validate("reminder subject", dto.getReminderSubject(), MessageTemplates.MAX_SUBJECT, false);
+            c.setReminderSubject(blankToNull(dto.getReminderSubject()));
+        }
+        if (dto.getReminderBody() != null) {
+            MessageTemplates.validate("reminder body", dto.getReminderBody(), MessageTemplates.MAX_BODY, true);
+            c.setReminderBody(blankToNull(dto.getReminderBody()));
+        }
+        if (dto.getThankYouTitle() != null) {
+            if (dto.getThankYouTitle().length() > 200) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "thank-you title is longer than 200 characters");
+            }
+            c.setThankYouTitle(blankToNull(dto.getThankYouTitle()));
+        }
+        if (dto.getThankYouBody() != null) {
+            if (dto.getThankYouBody().length() > 2000) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "thank-you text is longer than 2000 characters");
+            }
+            c.setThankYouBody(blankToNull(dto.getThankYouBody()));
+        }
+        if (dto.getReminderDays() != null) {
+            List<Integer> days = dto.getReminderDays().stream().filter(Objects::nonNull).distinct().sorted().toList();
+            if (days.size() > 5 || days.stream().anyMatch(d -> d < 1 || d > 60)) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "reminderDays: up to 5 whole days, each 1 to 60");
+            }
+            c.setReminderDays(days.isEmpty() ? null : days.stream().map(String::valueOf).collect(java.util.stream.Collectors.joining(",")));
+        }
+    }
+
+    private static String blankToNull(String s) {
+        return s == null || s.isBlank() ? null : s;
     }
 
     @Transactional
@@ -237,6 +303,9 @@ public class CampaignService {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only an admin may delete campaigns");
         }
         responseRepository.deleteByCampaignId(c.getId());
+        recipientTokens.deleteByCampaignId(c.getId());
+        mailDeliveries.deleteByCampaignId(c.getId());
+        campaignRecipients.deleteByCampaignId(c.getId());
         webhookDeliveries.deleteByCampaignId(c.getId());
         campaignRepository.delete(c);
     }
@@ -464,6 +533,16 @@ public class CampaignService {
         dto.setWebhookEvents(c.getWebhookUrl() == null ? null : WebhookService.events(c));
         dto.setRecipientListId(c.getRecipientListId());
         dto.setInvitesSent(c.getInvitesSent());
+        dto.setInviteSubject(c.getInviteSubject());
+        dto.setInviteBody(c.getInviteBody());
+        dto.setReminderSubject(c.getReminderSubject());
+        dto.setReminderBody(c.getReminderBody());
+        dto.setReminderDays(c.reminderDayList());
+        dto.setThankYouTitle(c.getThankYouTitle());
+        dto.setThankYouBody(c.getThankYouBody());
+        dto.setOpenLinkEnabled(c.isOpenLinkEnabled());
+        dto.setAllowEdit(c.isAllowEdit());
+        dto.setCarryAttributes(c.isCarryAttributes());
         SurveyVersion latest = v.getSurvey().latestPublished();
         if (latest != null && latest.getVersionNo() > v.getVersionNo()) {
             dto.setNewerVersionAvailable(latest.getVersionNo());

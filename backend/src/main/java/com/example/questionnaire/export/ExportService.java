@@ -6,6 +6,9 @@ import com.example.questionnaire.model.QuestionType;
 import com.example.questionnaire.model.Survey;
 import com.example.questionnaire.model.SurveyVersion;
 import com.example.questionnaire.model.UserResponse;
+import com.example.questionnaire.model.CampaignRecipient;
+import com.example.questionnaire.lists.RecipientListService;
+import com.example.questionnaire.repository.CampaignRecipientRepository;
 import com.example.questionnaire.repository.UserResponseRepository;
 import com.example.questionnaire.security.CurrentUser;
 import com.example.questionnaire.service.CampaignService;
@@ -17,6 +20,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -43,19 +47,33 @@ public class ExportService {
     private final CampaignService campaigns;
     private final UserResponseRepository responses;
     private final ObjectMapper json;
+    private final CampaignRecipientRepository recipients;
+    private final com.example.questionnaire.repository.CampaignRepository campaignRepository;
 
-    public ExportService(CampaignService campaigns, UserResponseRepository responses, ObjectMapper json) {
+    public ExportService(CampaignService campaigns, UserResponseRepository responses, ObjectMapper json,
+                         CampaignRecipientRepository recipients, com.example.questionnaire.repository.CampaignRepository campaignRepository) {
+        this.campaignRepository = campaignRepository;
         this.campaigns = campaigns;
         this.responses = responses;
         this.json = json;
+        this.recipients = recipients;
     }
 
     /** One page: the submissions, their cursors, and the next cursor (null when there is no more). */
     public record Page(Campaign campaign, List<Sub> submissions, Long nextCursor, List<String> columns) {
     }
 
+    /**
+     * {@code extra}: edited_at (campaigns that allow edits) and attr_* (campaigns that carry attributes),
+     * appended after the answer columns. {@code attributes}: the recipient's attributes, only when carried.
+     */
     public record Sub(long cursor, String submissionId, int surveyVersion, String submittedAt, String respondent,
-                      Map<String, Object> answers, List<UserResponse> rows) {
+                      Map<String, Object> answers, List<UserResponse> rows, Map<String, Object> extra,
+                      Map<String, String> attributes) {
+        public Sub(long cursor, String submissionId, int surveyVersion, String submittedAt, String respondent,
+                   Map<String, Object> answers, List<UserResponse> rows) {
+            this(cursor, submissionId, surveyVersion, submittedAt, respondent, answers, rows, Map.of(), Map.of());
+        }
     }
 
     @Transactional(readOnly = true)
@@ -70,17 +88,56 @@ public class ExportService {
             for (UserResponse r : responses.findBySubmissionIdInOrderById(ids)) {
                 bySub.get(r.getSubmissionId()).add(r);
             }
+            Map<Long, CampaignRecipient> byRecipient = new java.util.HashMap<>();
+            if (c.isCarryAttributes()) {
+                recipients.findByCampaignIdOrderById(c.getId()).forEach(r -> byRecipient.put(r.getId(), r));
+            }
+            List<String> attrKeys = attributeKeys(c);
             for (var e : bySub.entrySet()) {
                 List<UserResponse> rows = e.getValue();
                 UserResponse first = rows.get(0);
-                String respondent = c.isRequireLogin() ? first.getUserId() : null;
+                // A personal-link answer is identified by a pseudonym (r-<id>), never by email or name.
+                String respondent = first.getRecipientId() != null ? "r-" + first.getRecipientId()
+                        : c.isRequireLogin() ? first.getUserId() : null;
+                Map<String, Object> extra = new LinkedHashMap<>();
+                Map<String, String> attrs = Map.of();
+                if (c.isAllowEdit()) {
+                    LocalDateTime edited = rows.stream().map(UserResponse::getUpdatedAt).filter(java.util.Objects::nonNull)
+                            .max(java.util.Comparator.naturalOrder()).orElse(null);
+                    extra.put("edited_at", edited == null ? null : edited.atZone(ZoneId.systemDefault()).toOffsetDateTime().toString());
+                }
+                if (c.isCarryAttributes()) {
+                    CampaignRecipient r = first.getRecipientId() == null ? null : byRecipient.get(first.getRecipientId());
+                    attrs = r == null ? Map.of() : RecipientListService.readAttrs(r.getAttributes());
+                    for (String k : attrKeys) {
+                        extra.put("attr_" + k, attrs.get(k));
+                    }
+                }
                 subs.add(new Sub(first.getId(), e.getKey(), first.getSurveyVersion() == null ? 0 : first.getSurveyVersion().getVersionNo(),
                         first.getSubmissionDate().atZone(ZoneId.systemDefault()).toOffsetDateTime().toString(), respondent,
-                        SubmissionAnswers.byName(rows), rows));
+                        SubmissionAnswers.byName(rows), rows, extra, attrs));
             }
         }
         Long next = subs.size() == lim ? subs.get(subs.size() - 1).cursor() : null;
-        return new Page(c, subs, next, columns(c.getSurveyVersion().getSurvey()));
+        List<String> cols = new ArrayList<>(columns(c.getSurveyVersion().getSurvey()));
+        cols.addAll(extraColumns(c));
+        return new Page(c, subs, next, cols);
+    }
+
+    /** The union of the campaign's recipients' attribute keys, sorted, so the columns stay the same from page to page. */
+    private List<String> attributeKeys(Campaign c) {
+        if (!c.isCarryAttributes()) return List.of();
+        java.util.TreeSet<String> keys = new java.util.TreeSet<>();
+        recipients.findByCampaignIdOrderById(c.getId()).forEach(r -> keys.addAll(RecipientListService.readAttrs(r.getAttributes()).keySet()));
+        return new ArrayList<>(keys);
+    }
+
+    /** Columns appended after the answers: edited_at when edits are allowed, attr_<key> when attributes are carried. */
+    public List<String> extraColumns(Campaign c) {
+        List<String> out = new ArrayList<>();
+        if (c.isAllowEdit()) out.add("edited_at");
+        attributeKeys(c).forEach(k -> out.add("attr_" + k));
+        return out;
     }
 
     /** Renders one page in the given format to the writer {@code open} returns (called with the next cursor). */
@@ -106,8 +163,9 @@ public class ExportService {
                 out.print("\r\n");
             }
         } else if (format.equals("csv")) {
-            List<String> cols = List.of("submission_id", "campaign_id", "survey_id", "survey_version", "submitted_at",
-                    "respondent", "question", "type", "value", "other_text");
+            List<String> cols = new ArrayList<>(List.of("submission_id", "campaign_id", "survey_id", "survey_version", "submitted_at",
+                    "respondent", "question", "type", "value", "other_text"));
+            cols.addAll(extraColumns(page.campaign()));
             out.print(joinCsv(cols));
             out.print("\r\n");
             for (Sub s : page.submissions()) {
@@ -161,6 +219,7 @@ public class ExportService {
         row.put("submitted_at", s.submittedAt());
         row.put("respondent", s.respondent());
         row.putAll(s.answers());
+        row.putAll(s.extra());
         return row;
     }
 
@@ -187,6 +246,7 @@ public class ExportService {
             }
             row.put("value", value);
             row.put("other_text", r.getSelectedOption() != null ? r.getTextResponse() : null);
+            row.putAll(s.extra());
             out.add(row);
         }
         return out;
@@ -208,7 +268,8 @@ public class ExportService {
                 continue;
             }
             out.add(LabelHiveTaskFormatter.task(c.getId(), c.getName(), survey.getId(), survey.getKey(), s.surveyVersion(),
-                    s.submissionId(), q.getMachineName(), q.getText(), t, s.submittedAt()));
+                    s.submissionId(), q.getMachineName(), q.getText(), t, s.submittedAt(),
+                    c.isCarryAttributes() ? s.attributes() : null));
         }
         return out;
     }
@@ -239,6 +300,12 @@ public class ExportService {
         out.put("surveyId", s.getId());
         out.put("key", s.getKey());
         out.put("fixedColumns", FIXED);
+        // Columns campaigns of this survey add when they allow edits or carry recipient attributes.
+        java.util.LinkedHashSet<String> extra = new java.util.LinkedHashSet<>();
+        for (Campaign c : campaignsOf(s)) {
+            extraColumns(c).forEach(extra::add);
+        }
+        out.put("extraColumns", new ArrayList<>(extra));
         out.put("columns", new ArrayList<>(cols.values()));
         Map<String, Object> props = new TreeMap<>();
         props.put("submission_id", Map.of("type", "string"));
@@ -247,6 +314,9 @@ public class ExportService {
         props.put("survey_version", Map.of("type", "integer"));
         props.put("submitted_at", Map.of("type", "string", "format", "date-time"));
         props.put("respondent", Map.of("type", List.of("string", "null")));
+        for (String k : extra) {
+            props.put(k, Map.of("type", List.of("string", "null")));
+        }
         for (Column c : cols.values()) {
             props.put(c.name(), jsonType(c));
             if ("OTHER".equals(c.type())) {
@@ -255,6 +325,10 @@ public class ExportService {
         }
         out.put("jsonSchema", Map.of("$schema", "https://json-schema.org/draft/2020-12/schema", "type", "object", "properties", props));
         return out;
+    }
+
+    private List<Campaign> campaignsOf(Survey s) {
+        return campaignRepository.findBySurveyVersion_Survey_Id(s.getId());
     }
 
     private static Map<String, Object> jsonType(Column c) {
@@ -316,7 +390,7 @@ public class ExportService {
         return cols;
     }
 
-    static String joinCsv(List<String> cells) {
+    public static String joinCsv(List<String> cells) {
         return cells.stream().map(ExportService::csv).collect(Collectors.joining(","));
     }
 
