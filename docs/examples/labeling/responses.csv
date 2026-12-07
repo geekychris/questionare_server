@@ -1,61 +1,61 @@
-usage,satisfaction,likes,problems,recommend,contact_ok
-Daily,2,Exports time out for big projects.,The team plan is too expensive for what it does.,3,yes
-Rarely,2,,The app froze twice while saving.,5,no
-Monthly,1,,Too many clicks to export a report.,1,no
-Rarely,4,Friendly and patient support team.,,10,no
-Daily,4,"Love the templates, they save me hours.",,10,no
-Daily,2,,Exports time out for big projects.,5,yes
-Weekly,2,,Too many clicks to export a report.,3,yes
-Weekly,1,Too many clicks to export a report.,Too many clicks to export a report.,3,no
-Weekly,5,"Search is instant now, great improvement.",,10,yes
-Weekly,5,Calendar integration works really well.,,8,yes
-Weekly,3,,Please add dark mode.,7,yes
-Rarely,2,,The mobile view is hard to use with one hand.,3,yes
-Weekly,4,"Search is instant now, great improvement.",,8,no
-Weekly,4,"Fair price, we upgraded the whole department.",,9,yes
-Weekly,3,The team plan is too expensive for what it does.,Missing an API for bulk import.,7,no
-Monthly,1,,Nobody replied to my ticket for a week.,5,no
-Daily,5,Billing is clear and I like the annual discount.,,10,no
-Rarely,1,,The team plan is too expensive for what it does.,3,yes
-Weekly,5,"Clean layout, I found everything straight away.",,9,yes
-Daily,4,"Fair price, we upgraded the whole department.",,10,yes
-Weekly,4,"Fair price, we upgraded the whole department.",,10,no
-Weekly,3,"Fair price, we upgraded the whole department.",Missing an API for bulk import.,6,yes
-Rarely,3,,I wish there was a cheaper tier for students.,6,no
-Rarely,5,"Search is instant now, great improvement.",,8,no
-Rarely,5,Support answered within the hour and fixed it.,,9,yes
-Monthly,5,Support answered within the hour and fixed it.,,9,no
-Daily,3,,The help articles are out of date.,7,no
-Rarely,1,,Exports time out for big projects.,3,no
-Weekly,4,Support answered within the hour and fixed it.,"Fair price, we upgraded the whole department.",9,no
-Rarely,1,,Nobody replied to my ticket for a week.,3,yes
-Daily,4,Support answered within the hour and fixed it.,,9,no
-Daily,4,"Search is instant now, great improvement.",,10,yes
-Rarely,5,Friendly and patient support team.,,10,no
-Daily,3,,Missing an API for bulk import.,7,yes
-Monthly,2,,The team plan is too expensive for what it does.,5,no
-Daily,3,"Fair price, we upgraded the whole department.",The help articles are out of date.,6,yes
-Daily,5,Billing is clear and I like the annual discount.,,8,no
-Weekly,5,Friendly and patient support team.,,9,yes
-Rarely,2,,The team plan is too expensive for what it does.,5,no
-Rarely,3,,I wish there was a cheaper tier for students.,6,yes
-Daily,1,,The new menu is confusing and I keep getting lost.,3,yes
-Rarely,2,,Pages take forever to load on Mondays.,1,yes
-Monthly,2,I wish there was a cheaper tier for students.,Too many clicks to export a report.,3,yes
-Monthly,1,,The new menu is confusing and I keep getting lost.,3,no
-Daily,4,"Search is instant now, great improvement.",,10,no
-Monthly,2,,Pages take forever to load on Mondays.,5,yes
-Weekly,1,,The team plan is too expensive for what it does.,3,no
-Weekly,5,"Love the templates, they save me hours.",,10,no
-Rarely,3,,Missing an API for bulk import.,7,no
-Weekly,5,Billing is clear and I like the annual discount.,Exports time out for big projects.,10,no
-Daily,2,,Nobody replied to my ticket for a week.,3,yes
-Daily,5,"Search is instant now, great improvement.",,10,yes
-Monthly,4,Calendar integration works really well.,,8,no
-Weekly,1,,The mobile view is hard to use with one hand.,1,no
-Monthly,2,,Nobody replied to my ticket for a week.,5,yes
-Monthly,2,,Pages take forever to load on Mondays.,5,yes
-Rarely,1,"Clean layout, I found everything straight away.",The mobile view is hard to use with one hand.,5,yes
-Rarely,5,"Fair price, we upgraded the whole department.",,9,yes
-Rarely,4,"Love the templates, they save me hours.",,8,yes
-Daily,5,Friendly and patient support team.,,9,yes
+usage,satisfaction,likes,problems,recommend,contact_ok,segment,role
+Daily,2,Exports time out for big projects.,The team plan is too expensive for what it does.,3,yes,free,admin
+Rarely,2,,The app froze twice while saving.,5,no,team,viewer
+Monthly,1,,Too many clicks to export a report.,1,no,enterprise,member
+Rarely,4,Friendly and patient support team.,,10,no,team,admin
+Daily,4,"Love the templates, they save me hours.",,10,no,enterprise,admin
+Daily,2,,Exports time out for big projects.,5,yes,free,viewer
+Weekly,2,,Too many clicks to export a report.,3,yes,enterprise,member
+Weekly,1,Too many clicks to export a report.,Too many clicks to export a report.,3,no,free,admin
+Weekly,5,"Search is instant now, great improvement.",,10,yes,team,admin
+Weekly,5,Calendar integration works really well.,,8,yes,free,viewer
+Weekly,3,,Please add dark mode.,7,yes,team,member
+Rarely,2,,The mobile view is hard to use with one hand.,3,yes,enterprise,admin
+Weekly,4,"Search is instant now, great improvement.",,8,no,team,admin
+Weekly,4,"Fair price, we upgraded the whole department.",,9,yes,enterprise,viewer
+Weekly,3,The team plan is too expensive for what it does.,Missing an API for bulk import.,7,no,free,member
+Monthly,1,,Nobody replied to my ticket for a week.,5,no,enterprise,admin
+Daily,5,Billing is clear and I like the annual discount.,,10,no,free,admin
+Rarely,1,,The team plan is too expensive for what it does.,3,yes,team,viewer
+Weekly,5,"Clean layout, I found everything straight away.",,9,yes,free,member
+Daily,4,"Fair price, we upgraded the whole department.",,10,yes,team,admin
+Weekly,4,"Fair price, we upgraded the whole department.",,10,no,enterprise,admin
+Weekly,3,"Fair price, we upgraded the whole department.",Missing an API for bulk import.,6,yes,team,viewer
+Rarely,3,,I wish there was a cheaper tier for students.,6,no,enterprise,member
+Rarely,5,"Search is instant now, great improvement.",,8,no,free,admin
+Rarely,5,Support answered within the hour and fixed it.,,9,yes,enterprise,admin
+Monthly,5,Support answered within the hour and fixed it.,,9,no,free,viewer
+Daily,3,,The help articles are out of date.,7,no,team,member
+Rarely,1,,Exports time out for big projects.,3,no,free,admin
+Weekly,4,Support answered within the hour and fixed it.,"Fair price, we upgraded the whole department.",9,no,team,admin
+Rarely,1,,Nobody replied to my ticket for a week.,3,yes,enterprise,viewer
+Daily,4,Support answered within the hour and fixed it.,,9,no,team,member
+Daily,4,"Search is instant now, great improvement.",,10,yes,enterprise,admin
+Rarely,5,Friendly and patient support team.,,10,no,free,admin
+Daily,3,,Missing an API for bulk import.,7,yes,enterprise,viewer
+Monthly,2,,The team plan is too expensive for what it does.,5,no,free,member
+Daily,3,"Fair price, we upgraded the whole department.",The help articles are out of date.,6,yes,team,admin
+Daily,5,Billing is clear and I like the annual discount.,,8,no,free,admin
+Weekly,5,Friendly and patient support team.,,9,yes,team,viewer
+Rarely,2,,The team plan is too expensive for what it does.,5,no,enterprise,member
+Rarely,3,,I wish there was a cheaper tier for students.,6,yes,team,admin
+Daily,1,,The new menu is confusing and I keep getting lost.,3,yes,enterprise,admin
+Rarely,2,,Pages take forever to load on Mondays.,1,yes,free,viewer
+Monthly,2,I wish there was a cheaper tier for students.,Too many clicks to export a report.,3,yes,enterprise,member
+Monthly,1,,The new menu is confusing and I keep getting lost.,3,no,free,admin
+Daily,4,"Search is instant now, great improvement.",,10,no,team,admin
+Monthly,2,,Pages take forever to load on Mondays.,5,yes,free,viewer
+Weekly,1,,The team plan is too expensive for what it does.,3,no,team,member
+Weekly,5,"Love the templates, they save me hours.",,10,no,enterprise,admin
+Rarely,3,,Missing an API for bulk import.,7,no,team,admin
+Weekly,5,Billing is clear and I like the annual discount.,Exports time out for big projects.,10,no,enterprise,viewer
+Daily,2,,Nobody replied to my ticket for a week.,3,yes,free,member
+Daily,5,"Search is instant now, great improvement.",,10,yes,enterprise,admin
+Monthly,4,Calendar integration works really well.,,8,no,free,admin
+Weekly,1,,The mobile view is hard to use with one hand.,1,no,team,viewer
+Monthly,2,,Nobody replied to my ticket for a week.,5,yes,free,member
+Monthly,2,,Pages take forever to load on Mondays.,5,yes,team,admin
+Rarely,1,"Clean layout, I found everything straight away.",The mobile view is hard to use with one hand.,5,yes,enterprise,admin
+Rarely,5,"Fair price, we upgraded the whole department.",,9,yes,team,viewer
+Rarely,4,"Love the templates, they save me hours.",,8,yes,enterprise,member
+Daily,5,Friendly and patient support team.,,9,yes,free,admin

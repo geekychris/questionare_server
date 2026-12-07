@@ -38,3 +38,14 @@ $ wc -l labeling-out/labelhive-tasks.jsonl
   databases migrated by the first build. Tests: `LegacyCampaignMigrationTest`.
 - cloud-stack compat: `CloudStackCompatTest` with the payloads `survey-create` builds and the calls
   `survey-results` makes (fixtures in `src/test/resources/cloudstack`).
+
+## 4. SURVEY-3: campaigns, recipient lists, personal links, sending and tracking
+- Backend: `mvn test` 252 tests, 0 failures, 1 skipped (`MySqlCampaignFlowTest` needs Docker/Testcontainers and is
+  skipped here; the same flow runs on H2 in MySQL mode in `H2MySqlModeCampaignFlowTest`, which also upgrades a
+  pre-SURVEY-3 schema with rows in place). Front-end: `npm test` 71 passed.
+- Mail in tests goes to an in-process fake SMTP server; `scripts/smtp-sink.py` is a catcher for local runs.
+- Warehouse: `docs/examples/warehouse/load.py` smoke-tested against a fake export server (upsert by `submission_id`,
+  cursor persisted). Labeling example with recipient attributes: `docs/examples/labeling`.
+- Screenshots / recording: not taken in this run. The new screens (Send & track dialog, recipient list CSV import,
+  tracking tab, personal-link page) are Vaadin/browser UI that was **not verified in a browser**; the HTTP flows
+  behind them are covered by the tests above. Reviewers should open them once on a dev instance.

@@ -31,6 +31,7 @@ import jakarta.annotation.security.RolesAllowed;
 public class CampaignsView extends VerticalLayout implements com.vaadin.flow.router.BeforeEnterObserver {
 
     private final CampaignService service;
+    private final com.example.questionnaire.service.CampaignRecipientService recipients;
     private final SurveyService surveys;
     private final WebhookService webhooks;
     private final InviteService invites;
@@ -40,8 +41,10 @@ public class CampaignsView extends VerticalLayout implements com.vaadin.flow.rou
     private final Grid<CampaignDTO> grid = new Grid<>(CampaignDTO.class, false);
 
     public CampaignsView(CampaignService service, SurveyService surveys, WebhookService webhooks, InviteService invites,
-                         MailService mail, RecipientListService lists) {
+                         MailService mail, RecipientListService lists,
+                         com.example.questionnaire.service.CampaignRecipientService recipients) {
         this.service = service;
+        this.recipients = recipients;
         this.surveys = surveys;
         this.webhooks = webhooks;
         this.lists = lists;
@@ -173,7 +176,8 @@ public class CampaignsView extends VerticalLayout implements com.vaadin.flow.rou
             service.setOpen(c.getId(), !c.isActive(), user);
             refresh();
         });
-        HorizontalLayout h = new HorizontalLayout(results, toggle, webhook);
+        Button launch = new Button("Send & track", e -> new LaunchDialog(c.getId(), service, recipients, lists, mail, user, this::refresh).open());
+        HorizontalLayout h = new HorizontalLayout(launch, results, toggle, webhook);
         if (c.getNewerVersionAvailable() != null) {
             h.add(new Button("Upgrade to v" + c.getNewerVersionAvailable(), e -> confirm("Upgrade to v" + c.getNewerVersionAvailable() + "?",
                     "New answers use the newer version; existing answers keep theirs.", "Upgrade", () -> service.upgrade(c.getId(), null, user))));

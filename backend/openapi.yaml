@@ -98,7 +98,7 @@ paths:
   /r/{token}/responses:
     post:
       tags: [respondents]
-      summary: Submit one response. Needs `X-Respondent` header and JSON; no CSRF token.
+      summary: Submit one response to the anonymous open link. Needs `X-Respondent` header and JSON; no CSRF token. 429 + Retry-After over the per-address limits; 400 when the bot check (stamp from /form, honeypot `website`, minimum fill time) fails.
       parameters: [{name: token, in: path, required: true, schema: {type: string}}]
       requestBody:
         content: {application/json: {schema: {type: object, properties: {answers: {type: array, items: {$ref: '#/components/schemas/Answer'}}}}}}
@@ -106,6 +106,51 @@ paths:
   /api/recipient-lists:
     get: {tags: [recipient-lists], summary: 'Lists', responses: {'200': {description: list}}}
     post: {tags: [recipient-lists], summary: 'Create {name, members?}', responses: {'201': {description: list}}}
+  /api/recipient-lists/import:
+    post:
+      tags: [recipient-lists]
+      summary: Create a list from CSV (header name,email + attribute columns)
+      description: Body is the CSV (`text/csv`, `?name=` required) or a multipart upload (`file` part + `name`). Bad rows are listed in `errors`, duplicates by lower-cased email are dropped (first wins). At most 1000 addresses, 20 attributes (keys `[a-z0-9_]{1,40}`, values up to 200 characters).
+      parameters: [{name: name, in: query, required: true, schema: {type: string}}]
+      responses: {'200': {description: '{list, imported, duplicates, errors:[{line,value,message}]}'}, '400': {description: 'structural problem (bad attribute column, over 1000 rows)'}}
+  /api/recipient-lists/{id}/export.csv:
+    get: {tags: [recipient-lists], summary: 'The list as CSV (name,email,attributes...); formula-prefixed cells are escaped', parameters: [{name: id, in: path, required: true, schema: {type: integer}}], responses: {'200': {description: text/csv}, '404': {description: not yours}}}
+  /api/suppressions:
+    get: {tags: [suppressions], summary: 'The opt-out list (admin only)', responses: {'200': {description: '[{email,reason,source,createdAt}]'}, '403': {description: not an admin}}}
+    post: {tags: [suppressions], summary: 'Opt an address out of all survey email (any creator; idempotent, case-insensitive)', requestBody: {content: {application/json: {schema: {type: object, required: [email], properties: {email: {type: string}, reason: {type: string}}}}}}, responses: {'201': {description: added}, '200': {description: already there}}}
+  /api/suppressions/{email}:
+    delete: {tags: [suppressions], summary: 'Remove an opt-out (admin only)', parameters: [{name: email, in: path, required: true, schema: {type: string}}], responses: {'204': {description: removed}, '404': {description: not on the list}}}
+  /api/campaigns/{id}/messages:
+    put:
+      tags: [campaigns]
+      summary: 'Messages and link options of a campaign'
+      description: 'Fields of the campaign body: inviteSubject, inviteBody, reminderSubject, reminderBody, reminderDays (up to 5 values, 1-60), thankYouTitle, thankYouBody, openLinkEnabled, allowEdit, carryAttributes. null = unchanged, "" = default text. Only {{name}} {{link}} {{survey}} {{close_date}} {{unsubscribe_link}}; bodies of invite and reminder must contain {{link}}.'
+      responses: {'200': {description: the campaign}, '400': {description: 'unknown placeholder, missing the link placeholder, bad reminder days'}}
+  /api/campaigns/{id}/recipients/sync:
+    post: {tags: [campaign-recipients], summary: 'Add the members of the lists to the campaign (never removes anyone)', requestBody: {content: {application/json: {schema: {type: object, properties: {listIds: {type: array, items: {type: integer}}}}}}}, responses: {'200': {description: '{added, optedOut, total}'}}}
+  /api/campaigns/{id}/recipients:
+    get: {tags: [campaign-recipients], summary: 'Recipients with status (personal data: owner and admin only)', parameters: [{name: status, in: query, schema: {type: string, enum: [PENDING, INVITED, STARTED, RESPONDED, OPTED_OUT, BOUNCED]}}, {name: page, in: query, schema: {type: integer}}, {name: size, in: query, schema: {type: integer}}], responses: {'200': {description: list}, '404': {description: not your campaign}}}
+  /api/campaigns/{id}/send:
+    post: {tags: [campaign-recipients], summary: 'Queue invite or reminder emails (sent by the background worker, throttled and retried)', requestBody: {content: {application/json: {schema: {type: object, properties: {kind: {type: string, enum: [invite, reminder]}, onlyNew: {type: boolean, default: true}}}}}}, responses: {'202': {description: '{queued, optedOut}'}, '400': {description: campaign not open}, '503': {description: mail not configured}}}
+  /api/campaigns/{id}/deliveries:
+    get: {tags: [campaign-recipients], summary: 'The delivery log (status, attempts, sanitised error; never a link)', responses: {'200': {description: list}}}
+  /api/campaigns/{id}/tracking:
+    get: {tags: [campaign-recipients], summary: 'Counts: total, invited, started, responded, optedOut, failed, rate', responses: {'200': {description: counts}}}
+  /api/campaigns/{id}/links:
+    post: {tags: [campaign-recipients], summary: 'Fresh personal links as CSV (name,email,link) to send from your own mailer', responses: {'200': {description: text/csv, no-store}}}
+  /r/k/{token}:
+    get: {tags: [respondents], summary: 'Personal survey page (no account); token identifies one recipient of one campaign', parameters: [{name: token, in: path, required: true, schema: {type: string}}], responses: {'200': {description: HTML}, '404': {description: unknown token}, '410': {description: campaign closed}, '429': {description: too many wrong tokens from this address}}}
+  /r/k/{token}/form:
+    get: {tags: [respondents], summary: 'The form plus `resume` {submitted, allowEdit, closesAt, answers} and `thankYou` {title, body}', parameters: [{name: token, in: path, required: true, schema: {type: string}}], responses: {'200': {description: form}}}
+  /r/k/{token}/draft:
+    put: {tags: [respondents], summary: 'Save partial answers (needs X-Respondent header and JSON; at most 64 KiB)', parameters: [{name: token, in: path, required: true, schema: {type: string}}], requestBody: {content: {application/json: {schema: {type: object, properties: {answers: {type: array, items: {$ref: '#/components/schemas/Answer'}}}}}}}, responses: {'200': {description: saved}, '409': {description: already answered, edits not allowed}, '413': {description: too large}}}
+  /r/k/{token}/responses:
+    post: {tags: [respondents], summary: 'Submit; one per link, again only when the campaign allows edits (then 200 and the rows are replaced)', parameters: [{name: token, in: path, required: true, schema: {type: string}}], requestBody: {content: {application/json: {schema: {type: object, properties: {answers: {type: array, items: {$ref: '#/components/schemas/Answer'}}}}}}}, responses: {'201': {description: recorded}, '200': {description: updated}, '409': {description: already answered}, '410': {description: closed}}}
+  /r/k/{token}/thanks:
+    get: {tags: [respondents], summary: 'The thank-you title and text (plain text)', parameters: [{name: token, in: path, required: true, schema: {type: string}}], responses: {'200': {description: '{title, body}'}}}
+  /r/u/{token}:
+    get: {tags: [respondents], summary: 'Unsubscribe confirm page; changes nothing', parameters: [{name: token, in: path, required: true, schema: {type: string}}], responses: {'200': {description: HTML}, '404': {description: unknown token}}}
+    post: {tags: [respondents], summary: 'Opt the address out of all survey email (idempotent; also the RFC 8058 one-click post)', parameters: [{name: token, in: path, required: true, schema: {type: string}}], responses: {'200': {description: HTML}, '404': {description: unknown token}}}
 components:
   schemas:
     Answer:

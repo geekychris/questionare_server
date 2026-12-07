@@ -184,12 +184,25 @@ it to the site's FaaS server as the `survey` connection.
 ## Recipient lists
 
 **Recipient lists** (header link) are named address lists, owned like
-campaigns: a creator sees and edits their own, an admin all. Paste one address
-per line (`name@example.com` or `Sam Lee <sam@example.com>`); addresses are
+campaigns: a creator sees and edits their own, an admin all. Create one by pasting or uploading CSV
+(`name,email` plus attribute columns such as `company`, `role`, `segment`) and edit it in a table, or paste one address
+per line (`name@example.com` or `Sam Lee <sam@example.com>`). Addresses are
 checked, duplicates dropped ignoring case, at most 1,000 a list, and names are
-unique per owner. Pick lists in a campaign's "Email the link" dialog, or send
+unique per owner. Lists are reusable across campaigns and an address that opted out
+is skipped everywhere. API: `POST /api/recipient-lists/import?name=...` (CSV body),
+`GET /api/recipient-lists/{id}/export.csv`. Pick lists in a campaign's "Email the link" dialog, or send
 `listIds` to the invite API: the addresses of all lists and `to` are merged and
 each gets one email (the per-request limit below applies to the merged total).
+
+## Campaigns: personal links, reminders, tracking
+
+A campaign is a published survey version sent to a list: **Campaigns → Send & track** adds the people, sends
+each of them an invite with their own no-account link (`/r/k/<token>`, 128 random bits, stored hashed), reminds
+non-responders after the days you choose, shows the thank-you page you wrote, and tracks sent / started / answered
+and a delivery log. The anonymous `/r/<token>` link stays as an optional, rate-limited open link. Responses carry
+a pseudonym, and optionally the recipient's list attributes, into the warehouse and LabelHive feeds.
+See [docs/CAMPAIGNS.md](docs/CAMPAIGNS.md), [docs/RESPONDENTS.md](docs/RESPONDENTS.md) and
+[docs/EXPORT.md](docs/EXPORT.md).
 
 ## Emailing invites
 

@@ -115,8 +115,9 @@ class RespondentFlowTest {
                 .andExpect(content().string(containsString("Lunch &lt;survey&gt;")))
                 .andExpect(content().string(containsString("/r/assets/respond.js")))
                 .andExpect(header().string("Content-Security-Policy", containsString("default-src 'none'")));
-        mvc.perform(get("/r/assets/respond.js")).andExpect(status().isOk())
+        mvc.perform(get("/r/assets/respondCore.js")).andExpect(status().isOk())
                 .andExpect(content().string(containsString("/responses")));
+        mvc.perform(get("/r/assets/respond.js")).andExpect(status().isOk());
         mvc.perform(get("/r/assets/render.js")).andExpect(status().isOk())
                 .andExpect(content().string(containsString("renderSurvey")));
         mvc.perform(get("/r/assets/showif.js")).andExpect(status().isOk());

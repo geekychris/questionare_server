@@ -9,6 +9,12 @@ final class ShareLinks {
     private ShareLinks() {
     }
 
+    /** scheme://host[:port] of the current request, or "" outside a request. */
+    static String origin() {
+        VaadinServletRequest req = VaadinServletRequest.getCurrent();
+        return req == null ? "" : ServletUriComponentsBuilder.fromContextPath(req.getHttpServletRequest()).build().toUriString();
+    }
+
     static String absolute(String shareUrl) {
         if (shareUrl == null || !shareUrl.startsWith("/")) {
             return shareUrl;

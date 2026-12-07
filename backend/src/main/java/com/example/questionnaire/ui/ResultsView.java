@@ -27,9 +27,11 @@ import org.springframework.web.server.ResponseStatusException;
 public class ResultsView extends VerticalLayout implements HasUrlParameter<Long> {
 
     private final CampaignService service;
+    private final com.example.questionnaire.service.CampaignRecipientService recipients;
 
-    public ResultsView(CampaignService service) {
+    public ResultsView(CampaignService service, com.example.questionnaire.service.CampaignRecipientService recipients) {
         this.service = service;
+        this.recipients = recipients;
         setMaxWidth("60rem");
     }
 
@@ -44,6 +46,12 @@ public class ResultsView extends VerticalLayout implements HasUrlParameter<Long>
         }
         add(new Button("← Campaigns", e -> UI.getCurrent().navigate(CampaignsView.class)));
         add(new H2(r.getTitle()), new Paragraph(r.getSubmissions() + " submission(s). Export: /api/campaigns/" + r.getCampaignId() + "/export"));
+        var tracking = recipients.tracking(id, CurrentUser.current());
+        if (tracking.total() > 0) {
+            add(new Paragraph("Sent to " + tracking.total() + " people: " + tracking.invited() + " invited, " + tracking.started()
+                    + " started, " + tracking.responded() + " answered (response rate " + Math.round(tracking.rate() * 100) + "%), "
+                    + tracking.optedOut() + " opted out, " + tracking.failed() + " failed."));
+        }
         for (CampaignResultsDTO.QuestionResult q : r.getQuestions()) {
             Div box = new Div(new H4(q.getText() + (q.getMachineName() == null ? "" : "  [" + q.getMachineName() + "]")));
             if (q.getAverage() != null) {

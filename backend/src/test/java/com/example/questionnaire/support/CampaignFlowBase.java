@@ -106,6 +106,7 @@ public abstract class CampaignFlowBase {
         jdbc.update("delete from recipient_list_entries");
         jdbc.update("delete from recipient_lists");
         SMTP.clear();
+        worker.resetThrottle();
         api = new ApiHelper(mvc, json);
     }
 
