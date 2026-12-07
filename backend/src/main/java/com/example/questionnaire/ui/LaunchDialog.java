@@ -109,6 +109,7 @@ class LaunchDialog extends Dialog {
 
         Paragraph preview = new Paragraph();
         preview.getStyle().set("white-space", "pre-wrap").set("background", "var(--lumo-contrast-5pct)").set("padding", "0.5em");
+        preview.setVisible(false);
         Button previewBtn = new Button("Preview invite", e -> {
             try {
                 String b = body.isEmpty() ? MessageTemplates.DEFAULT_INVITE_BODY : body.getValue();
@@ -126,6 +127,7 @@ class LaunchDialog extends Dialog {
             } catch (ResponseStatusException ex) {
                 preview.setText(ex.getReason());
             }
+            preview.setVisible(true);
         });
         Button save = new Button("Save messages and options", e -> {
             CampaignDTO dto = new CampaignDTO();
@@ -190,7 +192,7 @@ class LaunchDialog extends Dialog {
 
     private VerticalLayout tracking() {
         deliveries.addColumn(CampaignRecipientService.DeliveryView::kind).setHeader("Kind").setAutoWidth(true);
-        deliveries.addColumn(CampaignRecipientService.DeliveryView::to).setHeader("To").setFlexGrow(1);
+        deliveries.addColumn(CampaignRecipientService.DeliveryView::to).setHeader("To").setAutoWidth(true).setFlexGrow(2);
         deliveries.addColumn(CampaignRecipientService.DeliveryView::status).setHeader("Status").setAutoWidth(true);
         deliveries.addColumn(CampaignRecipientService.DeliveryView::attempts).setHeader("Tries").setAutoWidth(true);
         deliveries.addColumn(CampaignRecipientService.DeliveryView::error).setHeader("Error").setFlexGrow(1);

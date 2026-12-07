@@ -40,12 +40,42 @@ $ wc -l labeling-out/labelhive-tasks.jsonl
   `survey-results` makes (fixtures in `src/test/resources/cloudstack`).
 
 ## 4. SURVEY-3: campaigns, recipient lists, personal links, sending and tracking
-- Backend: `mvn test` 252 tests, 0 failures, 1 skipped (`MySqlCampaignFlowTest` needs Docker/Testcontainers and is
-  skipped here; the same flow runs on H2 in MySQL mode in `H2MySqlModeCampaignFlowTest`, which also upgrades a
-  pre-SURVEY-3 schema with rows in place). Front-end: `npm test` 71 passed.
-- Mail in tests goes to an in-process fake SMTP server; `scripts/smtp-sink.py` is a catcher for local runs.
-- Warehouse: `docs/examples/warehouse/load.py` smoke-tested against a fake export server (upsert by `submission_id`,
-  cursor persisted). Labeling example with recipient attributes: `docs/examples/labeling`.
-- Screenshots / recording: not taken in this run. The new screens (Send & track dialog, recipient list CSV import,
-  tracking tab, personal-link page) are Vaadin/browser UI that was **not verified in a browser**; the HTTP flows
-  behind them are covered by the tests above. Reviewers should open them once on a dev instance.
+
+Recorded in a real browser (Playwright, headless Chromium) against the running app: `dev` profile (H2), local admin
+login, mail going to `scripts/smtp-sink.py` (stands in for Mailpit), the worker's own timer sending the mail. The
+script is `backend/src/main/web/screenshots/capture-survey3.mjs`; the images are real captures, not mock-ups. The
+walkthrough: publish a survey, opt one address out, import a list, create a campaign, add the list, send, open the
+personal link from the captured email, answer half, reload (resume), finish, open the link again, unsubscribe page,
+tracking.
+
+| # | What | File |
+|---|---|---|
+| 1 | Paste CSV, preview ("4 rows loaded, 1 duplicates dropped; skipped: line 7"), editable table with attributes | `survey3-1-list-csv-import.png` |
+| 2 | Campaigns grid (actions visible before the long share link) | `survey3-2-campaigns.png` |
+| 3 | Send & track, Messages tab: default templates as placeholders, preview with sample data, reminder days | `survey3-3-launch-messages.png` |
+| 4 | People & sending: list picked, "4 added (1 opted out and will not be emailed)" | `survey3-4-launch-people.png` |
+| 5 | Tracking & delivery log after sending: 3 SENT, the opted-out address never queued | `survey3-5-tracking-after-send.png` |
+| 6 | Personal link on a phone (390 px) | `survey3-6-respondent-phone.png`, `survey3-6b-respondent-phone-full.png` |
+| 7 | After a reload the saved draft is back (rating 4, Yes, Talks) | `survey3-7-respondent-resumed-draft.png`, `survey3-7b-respondent-page2.png` |
+| 8 | Thank-you page; the same link afterwards says it was already answered | `survey3-8-thank-you.png`, `survey3-8b-already-answered.png` |
+| 9 | Unsubscribe confirm page (GET changes nothing) | `survey3-9-unsubscribe-confirm.png` |
+| 10 | Tracking after one answer: "4 people, 3 invited, 0 started, 1 answered (33%), 1 opted out, 0 failed" | `survey3-10-tracking-after-response.png` |
+
+Running it in a browser found five defects that the unit and MockMvc tests had not, all fixed in this change:
+
+1. **Autosave never fired in a real browser** (so resume never had a draft): `debounce` held the bare `window.setTimeout`
+   in an object and called it as a method, which browsers reject ("Illegal invocation"); Node/jsdom accept it. Fixed in
+   `respondCore.js`; `respond.test.js` now runs the default timers against a `setTimeout` that checks `this`.
+2. Saving the Messages tab with empty fields ("use the defaults") failed with "invite body must contain {{link}}":
+   the service validated `""` before treating it as the default. Fixed in `CampaignService`, test
+   `blankMessageFieldsMeanDefaultsAndAreAccepted`.
+3. The Campaigns grid pushed the actions column (and "Send & track") off screen behind the long share link.
+4. The list editor drew an empty badge as a blue dot on every row, and its columns were too narrow to read.
+5. The delivery log truncated addresses.
+
+Tests: `mvn test` 257 run, 0 failures, 1 skipped (the Docker-only MySQL test); `npm test` 72 passed. The new `AuthorViewsSmokeTest` builds the campaigns
+and list views, the results view and the Send & track dialog against the real beans and database.
+**Real MySQL:** `MySqlCampaignFlowTest` (Testcontainers) needs Docker, which this sandbox does not have, so it was
+**skipped here and has not been run by me**; `H2MySqlModeCampaignFlowTest` (MySQL dialect, schema upgrade with rows)
+ran. `.github/workflows/ci.yml` runs the MySQL test on every pull request. Cloud-stack warehouse and LabelHive wire
+formats remain assumed (docs/EXPORT.md).

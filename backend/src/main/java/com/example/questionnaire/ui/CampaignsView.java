@@ -58,7 +58,7 @@ public class CampaignsView extends VerticalLayout implements com.vaadin.flow.rou
         HorizontalLayout top = new HorizontalLayout(new H2(user.isAdmin() ? "All campaigns" : "My campaigns"), create);
         top.setAlignItems(Alignment.BASELINE);
 
-        grid.addColumn(CampaignDTO::getName).setHeader("Campaign").setFlexGrow(1);
+        grid.addColumn(CampaignDTO::getName).setHeader("Campaign").setAutoWidth(true).setFlexGrow(0);
         grid.addColumn(c -> "survey " + c.getSurveyKey() + " v" + c.getSurveyVersion()
                 + (c.getNewerVersionAvailable() == null ? "" : " (v" + c.getNewerVersionAvailable() + " available)")).setHeader("Survey").setAutoWidth(true);
         grid.addColumn(c -> c.isAcceptingResponses() ? "open" : "closed").setHeader("Status").setAutoWidth(true);
@@ -68,8 +68,9 @@ public class CampaignsView extends VerticalLayout implements com.vaadin.flow.rou
         if (user.isAdmin()) {
             grid.addColumn(CampaignDTO::getOwnerName).setHeader("Owner").setAutoWidth(true);
         }
-        grid.addComponentColumn(this::shareCell).setHeader("Share link").setAutoWidth(true).setFlexGrow(0);
-        grid.addComponentColumn(this::actions).setHeader("").setAutoWidth(true);
+        // actions before the (long) share link so "Send & track" is never scrolled out of view
+        grid.addComponentColumn(this::actions).setHeader("").setAutoWidth(true).setFlexGrow(0);
+        grid.addComponentColumn(this::shareCell).setHeader("Share link (open link)").setAutoWidth(true).setFlexGrow(1);
         grid.addThemeVariants(GridVariant.LUMO_ROW_STRIPES);
         grid.setSizeFull();
 

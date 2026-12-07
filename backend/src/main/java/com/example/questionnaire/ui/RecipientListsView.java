@@ -112,24 +112,24 @@ public class RecipientListsView extends VerticalLayout {
         Detail current = id == null ? null : lists.get(id, user);
         Dialog d = new Dialog();
         d.setHeaderTitle(current == null ? "New recipient list" : "Edit " + current.name());
-        d.setWidth("min(900px, 96vw)");
+        d.setWidth("min(1000px, 96vw)");
         TextField name = new TextField("Name");
         name.setMaxLength(RecipientListService.MAX_NAME);
         name.setWidthFull();
 
         java.util.List<Row> rows = new java.util.ArrayList<>();
         Grid<Row> table = new Grid<>();
-        table.setHeight("22em");
+        table.setHeight("16em");
         table.addComponentColumn(r -> field(r.name, v -> r.name = v)).setHeader("Name").setFlexGrow(1);
-        table.addComponentColumn(r -> field(r.email, v -> r.email = v)).setHeader("Email").setFlexGrow(1);
+        table.addComponentColumn(r -> field(r.email, v -> r.email = v)).setHeader("Email").setFlexGrow(2);
         table.addComponentColumn(r -> {
             TextField f = field(r.attrs, v -> r.attrs = v);
             f.setPlaceholder("segment=beta; role=dev");
             return f;
-        }).setHeader("Attributes (key=value; ...)").setFlexGrow(2);
+        }).setHeader("Attributes (key=value; ...)").setFlexGrow(3);
         table.addComponentColumn(r -> {
             com.vaadin.flow.component.html.Span badge = new com.vaadin.flow.component.html.Span(r.optedOut ? "opted out" : "");
-            badge.getElement().getThemeList().add(r.optedOut ? "badge error" : "badge");
+            if (r.optedOut) badge.getElement().getThemeList().add("badge error");
             return badge;
         }).setHeader("").setAutoWidth(true);
         table.addComponentColumn(r -> {

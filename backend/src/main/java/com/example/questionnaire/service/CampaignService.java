@@ -256,19 +256,19 @@ public class CampaignService {
         if (dto.getAllowEdit() != null) c.setAllowEdit(dto.getAllowEdit());
         if (dto.getCarryAttributes() != null) c.setCarryAttributes(dto.getCarryAttributes());
         if (dto.getInviteSubject() != null) {
-            MessageTemplates.validate("invite subject", dto.getInviteSubject(), MessageTemplates.MAX_SUBJECT, false);
+            if (!dto.getInviteSubject().isBlank()) MessageTemplates.validate("invite subject", dto.getInviteSubject(), MessageTemplates.MAX_SUBJECT, false);
             c.setInviteSubject(blankToNull(dto.getInviteSubject()));
         }
         if (dto.getInviteBody() != null) {
-            MessageTemplates.validate("invite body", dto.getInviteBody(), MessageTemplates.MAX_BODY, true);
+            if (!dto.getInviteBody().isBlank()) MessageTemplates.validate("invite body", dto.getInviteBody(), MessageTemplates.MAX_BODY, true);
             c.setInviteBody(blankToNull(dto.getInviteBody()));
         }
         if (dto.getReminderSubject() != null) {
-            MessageTemplates.validate("reminder subject", dto.getReminderSubject(), MessageTemplates.MAX_SUBJECT, false);
+            if (!dto.getReminderSubject().isBlank()) MessageTemplates.validate("reminder subject", dto.getReminderSubject(), MessageTemplates.MAX_SUBJECT, false);
             c.setReminderSubject(blankToNull(dto.getReminderSubject()));
         }
         if (dto.getReminderBody() != null) {
-            MessageTemplates.validate("reminder body", dto.getReminderBody(), MessageTemplates.MAX_BODY, true);
+            if (!dto.getReminderBody().isBlank()) MessageTemplates.validate("reminder body", dto.getReminderBody(), MessageTemplates.MAX_BODY, true);
             c.setReminderBody(blankToNull(dto.getReminderBody()));
         }
         if (dto.getThankYouTitle() != null) {

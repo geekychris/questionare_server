@@ -72,3 +72,7 @@ only visible change in old flows: addresses on the opt-out list are skipped by t
 Rolling back is safe (old code ignores the new columns and tables); personal links stop working after a rollback.
 `MySqlCampaignFlowTest` (Testcontainers; skipped without Docker) and `H2MySqlModeCampaignFlowTest` start the app on the
 previous schema with rows in it and check this upgrade.
+
+Running the real-MySQL test: `mvn -f backend/pom.xml test -Dtest=MySqlCampaignFlowTest` on a machine with Docker (it
+pulls `mysql:8.4`). Without Docker it is **skipped**, not failed; `.github/workflows/ci.yml` runs it on every pull
+request because GitHub's Ubuntu runners have Docker. The H2 `MODE=MySQL` variant always runs.

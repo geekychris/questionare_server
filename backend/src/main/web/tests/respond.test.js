@@ -36,6 +36,28 @@ describe('debounce and answerBody', () => {
     expect(fn).toHaveBeenCalledWith(3);
     vi.useRealTimers();
   });
+  it('default timers work where setTimeout insists on its own `this` (real browsers: Illegal invocation)', async () => {
+    const realSet = globalThis.setTimeout;
+    const realClear = globalThis.clearTimeout;
+    vi.stubGlobal('setTimeout', function (f, ms) {
+      if (this !== undefined && this !== globalThis) throw new TypeError('Illegal invocation');
+      return realSet(f, ms);
+    });
+    vi.stubGlobal('clearTimeout', function (t) {
+      if (this !== undefined && this !== globalThis) throw new TypeError('Illegal invocation');
+      return realClear(t);
+    });
+    try {
+      const fn = vi.fn();
+      const d = debounce(fn, 5);
+      d(1); d(2);
+      await new Promise((r) => realSet(r, 40));
+      expect(fn).toHaveBeenCalledTimes(1);
+      expect(fn).toHaveBeenCalledWith(2);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
   it('keeps only the fields the server reads', () => {
     expect(answerBody([{ qid: 'x', questionId: 1, text: 'hi', extra: 1 }])).toEqual([
       { questionId: 1, optionId: undefined, optionIds: undefined, text: 'hi', value: undefined, otherText: undefined }]);

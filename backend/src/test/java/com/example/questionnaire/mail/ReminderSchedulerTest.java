@@ -81,4 +81,19 @@ class ReminderSchedulerTest extends CampaignFlowBase {
                     .andExpect(status().isBadRequest());
         }
     }
+
+    /** The launch dialog sends empty strings for "use the default text"; that must save, not be rejected for a missing {{link}}. */
+    @Test
+    void blankMessageFieldsMeanDefaultsAndAreAccepted() throws Exception {
+        long c = campaign(CREATOR, null).get("id").asLong();
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/campaigns/" + c + "/messages")
+                .with(CREATOR).with(csrf()).contentType("application/json")
+                .content("{\"inviteSubject\":\"\",\"inviteBody\":\"\",\"reminderSubject\":\" \",\"reminderBody\":\"\",\"thankYouBody\":\"\"}"))
+                .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.inviteBody").doesNotExist());
+        // a non-blank body without {{link}} is still refused
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/campaigns/" + c + "/messages")
+                .with(CREATOR).with(csrf()).contentType("application/json").content("{\"inviteBody\":\"no link here\"}"))
+                .andExpect(status().isBadRequest());
+    }
 }

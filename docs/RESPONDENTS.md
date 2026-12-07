@@ -95,7 +95,11 @@ to be signed in.
 submit answer 404 as if the token were unknown. Personal links are not affected.
 
 Per client address and campaign (the connection's address, or the header named by `RESPONDENT_CLIENT_IP_HEADER`,
-e.g. `X-Real-IP`, when a proxy sets one; kept only as a hash in memory):
+e.g. `X-Real-IP`, when a proxy sets one; kept only as a hash in memory). **Set the header only when a reverse proxy
+you control sits in front and overwrites or appends to it**; otherwise a client can send any value and dodge the
+limits. If the header holds a comma-separated list (`X-Forwarded-For`), the **last** entry is used, the one your
+nearest proxy appended, never the first, which the client controls. Without the header the socket address is used
+(behind a proxy that is the proxy's address, so all visitors would share one limit):
 
 | Limit | Default | Answer |
 |---|---|---|
@@ -134,6 +138,13 @@ A token of campaign A cannot open campaign B or another person's draft.
 
 See [CAMPAIGNS.md](CAMPAIGNS.md#opting-out). `GET` changes nothing; `POST` records the opt-out (also the RFC 8058
 one-click post), idempotent, 404 for a wrong token.
+
+## Legacy email invites (`POST /api/campaigns/{id}/invites`)
+
+The older "email the share link" route is unchanged except that opted-out addresses are skipped and reported per
+address. Those emails carry the plain open link, so they have **no** personal unsubscribe link and no
+`List-Unsubscribe` headers; the opt-out list is only consulted. Use Send & track (personal links) for mailings where
+people should be able to unsubscribe from the message itself.
 
 ## Personal data
 

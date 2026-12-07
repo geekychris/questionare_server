@@ -72,7 +72,9 @@ public class AbuseGuard {
     public String client(HttpServletRequest request) {
         String v = ipHeader.isEmpty() ? null : request.getHeader(ipHeader);
         if (v != null && !v.isBlank()) {
-            return v.split(",")[0].trim();
+            // The last entry is the one the nearest proxy appended; earlier entries are whatever the client sent.
+            String[] hops = v.split(",");
+            return hops[hops.length - 1].trim();
         }
         return request.getRemoteAddr();
     }

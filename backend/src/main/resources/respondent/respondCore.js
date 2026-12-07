@@ -10,7 +10,11 @@ export function basePath(app) {
   return '/r/' + encodeURIComponent(app.getAttribute('data-token'));
 }
 
-export function debounce(fn, ms, timers = { setTimeout, clearTimeout }) {
+// Wrapped on purpose: `timers.setTimeout(...)` on an object holding the bare window.setTimeout throws
+// "Illegal invocation" in a real browser (wrong `this`), which silently disabled autosave.
+const realTimers = { setTimeout: (f, ms) => setTimeout(f, ms), clearTimeout: (t) => clearTimeout(t) };
+
+export function debounce(fn, ms, timers = realTimers) {
   let t = null;
   return (...args) => {
     if (t !== null) timers.clearTimeout(t);
