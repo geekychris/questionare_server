@@ -19,6 +19,16 @@ spring:
 
 app:
   public-url: https://survey.example.test
+  mail:
+    # Tests drive the delivery worker and reminder scheduler directly (tick), so the timers stay off.
+    worker-enabled: false
+  respondent:
+    # The abuse tests switch the bot check on; the older respondent tests submit immediately.
+    bot-check: false
+    secret: test-only-respondent-secret
+    # Many tests submit from one address; OpenLinkAbuseTest sets the real defaults back.
+    submits-per-hour: 100000
+    loads-per-minute: 100000
   oidc:
     issuer: https://auth.example.test
     backchannel-url: https://auth.example.test:8443

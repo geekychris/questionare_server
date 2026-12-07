@@ -31,6 +31,17 @@ public class CampaignDTO {
     private List<String> webhookEvents;
     private Long recipientListId;
     private int invitesSent;
+    // SURVEY-3 messages and link options. On input null leaves a value unchanged and "" resets a text to its default.
+    private String inviteSubject;
+    private String inviteBody;
+    private String reminderSubject;
+    private String reminderBody;
+    private List<Integer> reminderDays;
+    private String thankYouTitle;
+    private String thankYouBody;
+    private Boolean openLinkEnabled;
+    private Boolean allowEdit;
+    private Boolean carryAttributes;
     private long responseCount;
     /** On a campaign whose survey has a newer published version. */
     private Integer newerVersionAvailable;
@@ -111,6 +122,26 @@ public class CampaignDTO {
     public Boolean getActive() { return active; }
     public void setActive(Boolean active) { this.active = active; }
     public boolean isActive() { return Boolean.TRUE.equals(active); }
+    public String getInviteSubject() { return inviteSubject; }
+    public void setInviteSubject(String v) { this.inviteSubject = v; }
+    public String getInviteBody() { return inviteBody; }
+    public void setInviteBody(String v) { this.inviteBody = v; }
+    public String getReminderSubject() { return reminderSubject; }
+    public void setReminderSubject(String v) { this.reminderSubject = v; }
+    public String getReminderBody() { return reminderBody; }
+    public void setReminderBody(String v) { this.reminderBody = v; }
+    public List<Integer> getReminderDays() { return reminderDays; }
+    public void setReminderDays(List<Integer> v) { this.reminderDays = v; }
+    public String getThankYouTitle() { return thankYouTitle; }
+    public void setThankYouTitle(String v) { this.thankYouTitle = v; }
+    public String getThankYouBody() { return thankYouBody; }
+    public void setThankYouBody(String v) { this.thankYouBody = v; }
+    public Boolean getOpenLinkEnabled() { return openLinkEnabled; }
+    public void setOpenLinkEnabled(Boolean v) { this.openLinkEnabled = v; }
+    public Boolean getAllowEdit() { return allowEdit; }
+    public void setAllowEdit(Boolean v) { this.allowEdit = v; }
+    public Boolean getCarryAttributes() { return carryAttributes; }
+    public void setCarryAttributes(Boolean v) { this.carryAttributes = v; }
     public boolean isRequireLogin() { return requireLogin; }
     public void setRequireLogin(boolean requireLogin) { this.requireLogin = requireLogin; }
     public String getShareToken() { return shareToken; }

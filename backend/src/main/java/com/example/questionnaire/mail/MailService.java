@@ -167,8 +167,17 @@ public class MailService {
 
     /** Sends a plain-text message to one address. */
     public void send(String toRaw, String subject, String text) {
+        send(toRaw, subject, text, java.util.Map.of());
+    }
+
+    /** As above, with extra headers (e.g. List-Unsubscribe); names and values are refused if they hold control characters. */
+    public void send(String toRaw, String subject, String text, java.util.Map<String, String> extraHeaders) {
         String to = checkAddress(toRaw);
         checkHeaderValue("subject", subject);
+        extraHeaders.forEach((k, v) -> {
+            checkHeaderValue("header name", k);
+            checkHeaderValue(k, v);
+        });
         String reason = unavailableReason();
         if (reason != null) {
             throw new MailException(MailException.Kind.NOT_CONFIGURED, "email isn't configured: " + reason);
@@ -214,6 +223,9 @@ public class MailService {
             h.setSubject(subject);
             h.setText(text, false);
             msg.setHeader("Auto-Submitted", "auto-generated");
+            for (var e : extraHeaders.entrySet()) {
+                msg.setHeader(e.getKey(), e.getValue());
+            }
             sender.send(msg);
             log.info("mail sent to={}", to);
         } catch (MessagingException | UnsupportedEncodingException | org.springframework.mail.MailException e) {

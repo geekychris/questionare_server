@@ -45,12 +45,24 @@ public class RecipientList {
         @Column(length = 120)
         private String name;
 
+        /** JSON object text of extra columns (company, role, segment, ...); null when none. */
+        @org.hibernate.annotations.JdbcTypeCode(org.hibernate.type.SqlTypes.LONG32VARCHAR)
+    @Column(name = "attributes", length = 8000)
+        private String attributes;
+
         protected Entry() { }
 
         public Entry(String email, String name) {
+            this(email, name, null);
+        }
+
+        public Entry(String email, String name, String attributes) {
             this.email = email;
             this.name = name;
+            this.attributes = attributes;
         }
+
+        public String getAttributes() { return attributes; }
 
         public String getEmail() { return email; }
         public String getName() { return name; }

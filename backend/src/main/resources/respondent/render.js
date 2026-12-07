@@ -12,8 +12,9 @@ function make(doc, tag, attrs, text) {
 /**
  * @param root  element to render into (emptied first)
  * @param form  {title, description, sections:[{title, questions:[{qid,id?,text,type,required,showIf,config,options}]}]}
- * @param opts  {onSubmit(answers) -> Promise<{ok, message?}>, document?}
- * @returns {{answers(): object, visible(): Set<string>, goTo(i): void, page(): number}}
+ * @param opts  {onSubmit(answers) -> Promise<{ok, title?, message?}>, onChange?(), initial?: answers to fill in,
+ *              honeypot?: add the hidden bot-trap field, document?}
+ * @returns {{answers(): object, collectAnswers(): array, fill(list): void, honeypot(): string, visible(): Set<string>, goTo(i): void, page(): number}}
  */
 export function renderSurvey(root, form, opts = {}) {
   const doc = opts.document || root.ownerDocument;
@@ -49,6 +50,14 @@ export function renderSurvey(root, form, opts = {}) {
     f.appendChild(page);
   });
 
+  let trap = null;
+  if (opts.honeypot) {
+    // Bots fill every field; people never see this one (moved off screen, not focusable).
+    const hp = make(doc, 'div', { class: 'hp', 'aria-hidden': 'true' });
+    trap = make(doc, 'input', { type: 'text', name: 'website', tabindex: '-1', autocomplete: 'off' });
+    hp.appendChild(trap);
+    f.appendChild(hp);
+  }
   const nav = make(doc, 'div', { class: 'nav' });
   const back = make(doc, 'button', { type: 'button', class: 'secondary', 'data-act': 'back' }, 'Back');
   const next = make(doc, 'button', { type: 'button', 'data-act': 'next' }, 'Next');
@@ -117,8 +126,8 @@ export function renderSurvey(root, form, opts = {}) {
 
   back.addEventListener('click', () => step(-1));
   next.addEventListener('click', () => step(1));
-  f.addEventListener('input', refresh);
-  f.addEventListener('change', refresh);
+  f.addEventListener('input', () => { refresh(); if (opts.onChange) opts.onChange(); });
+  f.addEventListener('change', () => { refresh(); if (opts.onChange) opts.onChange(); });
   f.addEventListener('submit', (ev) => {
     ev.preventDefault();
     const { vis, shown } = refresh();
@@ -130,14 +139,49 @@ export function renderSurvey(root, form, opts = {}) {
     submit.disabled = true;
     status.textContent = 'Sending…';
     Promise.resolve(opts.onSubmit(answers)).then((r) => {
-      if (r && r.ok) { wrap.textContent = ''; wrap.appendChild(make(doc, 'h1', null, 'Thank you!')); wrap.appendChild(make(doc, 'p', null, (r.message) || 'Your answers have been recorded.')); }
+      if (r && r.ok) { wrap.textContent = ''; wrap.appendChild(make(doc, 'h1', null, r.title || 'Thank you!')); wrap.appendChild(make(doc, 'p', null, (r.message) || 'Your answers have been recorded.')); }
       else { submit.disabled = false; status.textContent = (r && r.message) || 'Something went wrong.'; }
     }).catch(() => { submit.disabled = false; status.textContent = 'Network error, please try again.'; });
   });
 
+  /** Fills the controls from submission-shaped answers (a saved draft, or what was sent before). */
+  function fill(list) {
+    const byId = new Map(all.map((q) => [q.id, q]));
+    for (const a of list || []) {
+      const q = byId.get(a.questionId);
+      if (!q) continue;
+      const fs = fieldsets.get(q.qid);
+      const valueOfOption = (id) => { const o = (q.options || []).find((x) => x.id === id); return o ? o.value : undefined; };
+      const check = (v) => { const i = [...fs.querySelectorAll('input:not(.other)')].find((x) => x.value === String(v)); if (i) i.checked = true; };
+      switch (q.type) {
+        case 'SHORT_TEXT': case 'LONG_TEXT': case 'DATE': {
+          const el = fs.querySelector('input,textarea');
+          if (el) el.value = a.text != null ? a.text : (a.value != null ? a.value : '');
+          break;
+        }
+        case 'MULTIPLE_CHOICE':
+          (a.optionIds || []).forEach((id) => check(valueOfOption(id)));
+          break;
+        case 'SINGLE_CHOICE': case 'OTHER': {
+          check(valueOfOption(a.optionId));
+          const other = fs.querySelector('input.other');
+          if (other && a.otherText) other.value = a.otherText;
+          break;
+        }
+        default:
+          if (a.value != null) check(a.value);
+      }
+    }
+    refresh();
+  }
+  if (opts.initial) fill(opts.initial);
+
   refresh();
   return {
     answers: readAnswers,
+    collectAnswers: () => collect(all, fieldsets, visible()),
+    fill,
+    honeypot: () => (trap ? trap.value : ''),
     visible,
     page: () => current,
     goTo(i) { current = i; refresh(); },

@@ -65,6 +65,78 @@ public class Campaign {
     @Column(name = "created_at")
     private LocalDateTime createdAt = LocalDateTime.now();
 
+    // ---- SURVEY-3: messages and link options (all nullable or defaulted, so existing rows keep working)
+
+    @Column(name = "invite_subject", length = 200)
+    private String inviteSubject;
+    @org.hibernate.annotations.JdbcTypeCode(org.hibernate.type.SqlTypes.LONG32VARCHAR)
+    @Column(name = "invite_body", length = 4000)
+    private String inviteBody;
+    @Column(name = "reminder_subject", length = 200)
+    private String reminderSubject;
+    @org.hibernate.annotations.JdbcTypeCode(org.hibernate.type.SqlTypes.LONG32VARCHAR)
+    @Column(name = "reminder_body", length = 4000)
+    private String reminderBody;
+    /** Comma-separated days after the invite at which non-responders get a reminder, e.g. "3,7". */
+    @Column(name = "reminder_days", length = 64)
+    private String reminderDays;
+    @Column(name = "thank_you_title", length = 200)
+    private String thankYouTitle;
+    @org.hibernate.annotations.JdbcTypeCode(org.hibernate.type.SqlTypes.LONG32VARCHAR)
+    @Column(name = "thank_you_body", length = 2000)
+    private String thankYouBody;
+
+    /**
+     * The anonymous {@code /r/<shareToken>} link. Off for new campaigns (one submission per personal link);
+     * on for campaigns that existed before SURVEY-3, which relied on it: the column default backfills
+     * existing rows when the column is added, and the legacy migration sets it explicitly.
+     */
+    @Column(name = "open_link_enabled", nullable = false)
+    @ColumnDefault("true")
+    private boolean openLinkEnabled = false;
+
+    /** A personal link may be used again to change the answers until the campaign closes. */
+    @Column(name = "allow_edit", nullable = false)
+    @ColumnDefault("false")
+    private boolean allowEdit;
+
+    /** Copy the recipient's list attributes into the response export. */
+    @Column(name = "carry_attributes", nullable = false)
+    @ColumnDefault("false")
+    private boolean carryAttributes;
+
+    public String getInviteSubject() { return inviteSubject; }
+    public void setInviteSubject(String v) { this.inviteSubject = v; }
+    public String getInviteBody() { return inviteBody; }
+    public void setInviteBody(String v) { this.inviteBody = v; }
+    public String getReminderSubject() { return reminderSubject; }
+    public void setReminderSubject(String v) { this.reminderSubject = v; }
+    public String getReminderBody() { return reminderBody; }
+    public void setReminderBody(String v) { this.reminderBody = v; }
+    public String getReminderDays() { return reminderDays; }
+    public void setReminderDays(String v) { this.reminderDays = v; }
+    public String getThankYouTitle() { return thankYouTitle; }
+    public void setThankYouTitle(String v) { this.thankYouTitle = v; }
+    public String getThankYouBody() { return thankYouBody; }
+    public void setThankYouBody(String v) { this.thankYouBody = v; }
+    public boolean isOpenLinkEnabled() { return openLinkEnabled; }
+    public void setOpenLinkEnabled(boolean v) { this.openLinkEnabled = v; }
+    public boolean isAllowEdit() { return allowEdit; }
+    public void setAllowEdit(boolean v) { this.allowEdit = v; }
+    public boolean isCarryAttributes() { return carryAttributes; }
+    public void setCarryAttributes(boolean v) { this.carryAttributes = v; }
+
+    /** The reminder offsets in days, ascending as stored; empty when none. */
+    public java.util.List<Integer> reminderDayList() {
+        java.util.List<Integer> out = new java.util.ArrayList<>();
+        if (reminderDays != null) {
+            for (String p : reminderDays.split(",")) {
+                if (!p.isBlank()) out.add(Integer.parseInt(p.trim()));
+            }
+        }
+        return out;
+    }
+
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
     public String getName() { return name; }

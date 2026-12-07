@@ -57,3 +57,22 @@ where table_name = 'questions' and column_name = 'campaign_id'`), then
 `ALTER TABLE questions DROP FOREIGN KEY <name>; ALTER TABLE questions DROP COLUMN campaign_id; DROP TABLE legacy_campaigns;`
 and delete `LegacyRenameProcessor` and `LegacyCampaignMigration` (they no-op once the table is gone). Rollback to
 the old app is not possible after this.
+
+## SURVEY-3 (campaigns, recipient lists, personal links): nothing to run
+
+All schema changes are additive and made by `ddl-auto=update` on start (MySQL) or `create-drop` (H2):
+
+* new tables `campaign_recipients`, `recipient_tokens`, `email_suppressions`, `mail_deliveries`;
+* new nullable or defaulted columns: `campaigns` (`invite_*`, `reminder_*`, `thank_you_*`, `open_link_enabled` (column default
+  true, so existing rows keep their open link; new campaigns are created with it off), `allow_edit` default false, `carry_attributes` default false), `recipient_list_entries.attributes`,
+  `user_responses.recipient_id` and `updated_at`.
+
+Existing campaigns, share links, responses, webhooks and exports behave as before (their open link stays on). The
+only visible change in old flows: addresses on the opt-out list are skipped by the old `POST /api/campaigns/{id}/invites`.
+Rolling back is safe (old code ignores the new columns and tables); personal links stop working after a rollback.
+`MySqlCampaignFlowTest` (Testcontainers; skipped without Docker) and `H2MySqlModeCampaignFlowTest` start the app on the
+previous schema with rows in it and check this upgrade.
+
+Running the real-MySQL test: `mvn -f backend/pom.xml test -Dtest=MySqlCampaignFlowTest` on a machine with Docker (it
+pulls `mysql:8.4`). Without Docker it is **skipped**, not failed; `.github/workflows/ci.yml` runs it on every pull
+request because GitHub's Ubuntu runners have Docker. The H2 `MODE=MySQL` variant always runs.

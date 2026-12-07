@@ -48,6 +48,18 @@ public class UserResponse {
     @JoinColumn(name = "survey_version_id")
     private SurveyVersion surveyVersion;
 
+    /** Set for answers given through a personal link ({@code campaign_recipients.id}); null otherwise. */
+    @Column(name = "recipient_id")
+    private Long recipientId;
+
+    /** When the submission was last edited (allow-edit campaigns); null if never. */
+    @Column(name = "updated_at")
+    private LocalDateTime updatedAt;
+
+    public Long getRecipientId() { return recipientId; }
+    public void setRecipientId(Long recipientId) { this.recipientId = recipientId; }
+    public LocalDateTime getUpdatedAt() { return updatedAt; }
+    public void setUpdatedAt(LocalDateTime updatedAt) { this.updatedAt = updatedAt; }
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
     public Question getQuestion() { return question; }

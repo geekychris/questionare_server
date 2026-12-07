@@ -53,6 +53,13 @@ public class ApiHelper {
 
     /** POST /api/campaigns for the survey; {@code extra} is more JSON members (without braces) or null. */
     public JsonNode campaign(RequestPostProcessor who, long surveyId, String extra) throws Exception {
+        // new campaigns have the anonymous open link off; most tests exercise it, so they get it unless they say otherwise
+        boolean said = extra != null && extra.contains("openLinkEnabled");
+        return campaignAsPosted(who, surveyId, said ? extra : "\"openLinkEnabled\":true" + (extra == null ? "" : "," + extra));
+    }
+
+    /** POST /api/campaigns exactly as given, so defaults apply. */
+    public JsonNode campaignAsPosted(RequestPostProcessor who, long surveyId, String extra) throws Exception {
         String body = "{\"surveyId\":" + surveyId + (extra == null ? "" : "," + extra) + "}";
         return read(mvc.perform(post("/api/campaigns").with(who).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString());

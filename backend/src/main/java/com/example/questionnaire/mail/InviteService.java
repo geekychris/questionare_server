@@ -32,10 +32,12 @@ public class InviteService {
 
     private final MailService mail;
     private final CampaignService campaigns;
+    private final com.example.questionnaire.lists.SuppressionService suppressions;
 
-    public InviteService(MailService mail, CampaignService campaigns) {
+    public InviteService(MailService mail, CampaignService campaigns, com.example.questionnaire.lists.SuppressionService suppressions) {
         this.mail = mail;
         this.campaigns = campaigns;
+        this.suppressions = suppressions;
     }
 
     /** The outcome for one address: sent, or why not (safe to show). */
@@ -99,6 +101,10 @@ public class InviteService {
         for (String a : addresses) {
             try {
                 String to = MailService.checkAddress(a);
+                if (suppressions.isSuppressed(to)) {
+                    out.add(new Result(to, false, "opted out: this address asked not to get survey emails"));
+                    continue;
+                }
                 mail.send(to, subject, text);
                 out.add(new Result(to, true, null));
             } catch (MailException e) {

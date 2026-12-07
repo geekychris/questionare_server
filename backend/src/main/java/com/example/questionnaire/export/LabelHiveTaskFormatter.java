@@ -23,6 +23,14 @@ public final class LabelHiveTaskFormatter {
     public static Map<String, Object> task(long campaignId, String campaignName, long surveyId, String surveyKey,
                                            int surveyVersion, String submissionId, String field, String fieldText,
                                            String text, String submittedAt) {
+        return task(campaignId, campaignName, surveyId, surveyKey, surveyVersion, submissionId, field, fieldText, text,
+                submittedAt, null);
+    }
+
+    /** {@code attributes}: the respondent's list attributes when the campaign carries them (never email or name). */
+    public static Map<String, Object> task(long campaignId, String campaignName, long surveyId, String surveyKey,
+                                           int surveyVersion, String submissionId, String field, String fieldText,
+                                           String text, String submittedAt, Map<String, String> attributes) {
         Map<String, Object> task = new LinkedHashMap<>();
         task.put("id", "q-" + campaignId + "-" + submissionId + "-" + field);
         task.put("source", "questionnaire");
@@ -33,6 +41,9 @@ public final class LabelHiveTaskFormatter {
         data.put("campaign", campaignId);
         data.put("survey_version", surveyVersion);
         data.put("submission_id", submissionId);
+        if (attributes != null && !attributes.isEmpty()) {
+            data.put("attributes", attributes);
+        }
         task.put("data", data);
         task.put("label_schema", labelSchema());
         Map<String, Object> meta = new LinkedHashMap<>();

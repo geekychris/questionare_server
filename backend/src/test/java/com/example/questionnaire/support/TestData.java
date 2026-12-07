@@ -31,7 +31,8 @@ public final class TestData {
 
     /** Deletes every response, delivery, campaign and survey (child tables first). */
     public static void clean(JdbcTemplate jdbc) {
-        for (String t : new String[]{"user_responses", "webhook_deliveries", "campaigns", "answer_options", "questions",
+        for (String t : new String[]{"user_responses", "mail_deliveries", "recipient_tokens", "campaign_recipients", "email_suppressions",
+                "webhook_deliveries", "campaigns", "answer_options", "questions",
                 "sections", "survey_versions", "surveys"}) {
             jdbc.update("delete from " + t);
         }
@@ -80,6 +81,7 @@ public final class TestData {
         c.setSurveyId(surveyId);
         c.setName("Test campaign");
         c.setRequireLogin(requireLogin);
+        c.setOpenLinkEnabled(true); // new campaigns default to no open link; these tests answer through it
         return campaigns.createCampaign(c, user);
     }
 

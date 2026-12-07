@@ -7,7 +7,12 @@ import com.example.questionnaire.model.QuestionType;
 import com.example.questionnaire.model.Section;
 import com.example.questionnaire.model.SurveyVersion;
 import com.example.questionnaire.model.UserResponse;
+import com.example.questionnaire.model.CampaignRecipient;
+import com.example.questionnaire.model.RecipientToken;
+import com.example.questionnaire.repository.CampaignRecipientRepository;
 import com.example.questionnaire.repository.CampaignRepository;
+import com.example.questionnaire.repository.RecipientTokenRepository;
+import com.example.questionnaire.security.RecipientTokens;
 import com.example.questionnaire.repository.UserResponseRepository;
 import com.example.questionnaire.security.ShareTokens;
 import com.example.questionnaire.survey.ShowIf;
@@ -43,11 +48,16 @@ public class RespondentService {
     private final CampaignRepository campaigns;
     private final UserResponseRepository responses;
     private final ObjectMapper json;
+    private final CampaignRecipientRepository recipients;
+    private final RecipientTokenRepository tokens;
 
-    public RespondentService(CampaignRepository campaigns, UserResponseRepository responses, ObjectMapper json) {
+    public RespondentService(CampaignRepository campaigns, UserResponseRepository responses, ObjectMapper json,
+                             CampaignRecipientRepository recipients, RecipientTokenRepository tokens) {
         this.campaigns = campaigns;
         this.responses = responses;
         this.json = json;
+        this.recipients = recipients;
+        this.tokens = tokens;
     }
 
     /** The result of a stored submission. */
@@ -61,6 +71,7 @@ public class RespondentService {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Unknown survey link");
         }
         Campaign c = campaigns.findByShareToken(token)
+                .filter(Campaign::isOpenLinkEnabled) // the anonymous link switched off answers as if unknown
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Unknown survey link"));
         if (!c.isAcceptingResponses(LocalDateTime.now())) {
             throw new ResponseStatusException(HttpStatus.GONE, "This survey is closed");
@@ -70,7 +81,11 @@ public class RespondentService {
 
     @Transactional(readOnly = true)
     public RespondentForm form(String token) {
-        Campaign c = open(token);
+        return formFor(open(token));
+    }
+
+    /** The form of a campaign already opened (call inside a transaction: the sections load lazily). */
+    public RespondentForm formFor(Campaign c) {
         SurveyVersion v = c.getSurveyVersion();
         List<RespondentForm.Section> sections = new ArrayList<>();
         for (Section s : v.getSections()) {
@@ -117,6 +132,18 @@ public class RespondentService {
     @Transactional
     public Stored submit(String token, Submission submission, String respondentId) {
         Campaign c = open(token);
+        String submissionId = UUID.randomUUID().toString();
+        List<UserResponse> all = validate(c, submission, respondentId, null, submissionId, LocalDateTime.now());
+        if (alreadyAnswered(c, respondentId)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "already answered");
+        }
+        responses.saveAll(all);
+        return new Stored(c.getId(), submissionId);
+    }
+
+    /** Parses and checks the answers against the campaign's survey version; returns the rows to store. */
+    private List<UserResponse> validate(Campaign c, Submission submission, String respondentId, Long recipientId,
+                                        String submissionId, LocalDateTime now) {
         if (submission == null || submission.answers() == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "answers are required");
         }
@@ -132,8 +159,6 @@ public class RespondentService {
         Map<Long, List<UserResponse>> rowsByQuestion = new LinkedHashMap<>();
         Map<String, Object> values = new HashMap<>();
         Set<Long> seen = new HashSet<>();
-        String submissionId = UUID.randomUUID().toString();
-        LocalDateTime now = LocalDateTime.now();
         for (Submission.Answer a : submission.answers()) {
             Question q = a == null ? null : byId.get(a.questionId());
             if (q == null || !seen.add(q.getId())) {
@@ -147,6 +172,7 @@ public class RespondentService {
             for (UserResponse r : rows) {
                 r.setQuestion(q);
                 r.setUserId(respondentId);
+                r.setRecipientId(recipientId);
                 r.setSubmissionDate(now);
                 r.setSubmissionId(submissionId);
                 r.setCampaign(c);
@@ -179,11 +205,154 @@ public class RespondentService {
         if (all.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "no answers");
         }
-        if (alreadyAnswered(c, respondentId)) {
+        return all;
+    }
+
+    // ---- personal links (/r/k/{token})
+
+    /** A recipient and the campaign their link belongs to. */
+    public record Personal(CampaignRecipient recipient, Campaign campaign) { }
+
+    /** What the page needs: the form, the saved draft or earlier answers, and the rules. */
+    public record PersonalView(RespondentForm form, String draftJson, List<Submission.Answer> submittedAnswers,
+                               boolean submitted, boolean allowEdit, LocalDateTime closesAt) { }
+
+    /** The outcome of a personal submit; {@code first} is false for an edit. */
+    public record PersonalStored(Long campaignId, String submissionId, boolean first) { }
+
+    /** Finds the recipient behind a personal link: 404 for a malformed or unknown token, 410 once the campaign no longer accepts answers. */
+    @Transactional(readOnly = true)
+    public Personal openPersonal(String token) {
+        if (!RecipientTokens.looksValid(token)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Unknown survey link");
+        }
+        CampaignRecipient r = tokens.findByTokenHashAndPurpose(RecipientTokens.hash(token), RecipientToken.Purpose.SURVEY)
+                .flatMap(t -> recipients.findById(t.getRecipientId()))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Unknown survey link"));
+        Campaign c = campaigns.findById(r.getCampaignId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Unknown survey link"));
+        if (!c.isAcceptingResponses(LocalDateTime.now())) {
+            throw new ResponseStatusException(HttpStatus.GONE, "This survey is closed");
+        }
+        return new Personal(r, c);
+    }
+
+    /** The survey's title for the page shell. */
+    @Transactional(readOnly = true)
+    public String personalTitle(String token) {
+        return openPersonal(token).campaign().getSurveyVersion().getTitle();
+    }
+
+    /** The page's data; opening the form marks an invited recipient as started. */
+    @Transactional
+    public PersonalView personalView(String token) {
+        Personal p = openPersonal(token);
+        CampaignRecipient r = recipients.findById(p.recipient().getId()).orElseThrow();
+        if (r.getStatus() == CampaignRecipient.Status.INVITED || r.getStatus() == CampaignRecipient.Status.PENDING) {
+            r.setStatus(CampaignRecipient.Status.STARTED);
+            recipients.save(r);
+        }
+        boolean submitted = r.getSubmissionId() != null;
+        List<Submission.Answer> answers = submitted ? answersOf(r.getSubmissionId()) : null;
+        return new PersonalView(formFor(p.campaign()), r.getDraftJson(), answers, submitted,
+                p.campaign().isAllowEdit(), p.campaign().getEndDate());
+    }
+
+    /** Saves the partial answers (shape and size only); refused once answered unless edits are allowed. */
+    @Transactional
+    public void saveDraft(String token, Submission draft) {
+        Personal p = openPersonal(token);
+        CampaignRecipient r = recipients.findLockedById(p.recipient().getId()).orElseThrow();
+        if (r.getSubmissionId() != null && !p.campaign().isAllowEdit()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "already answered");
         }
+        if (draft == null || draft.answers() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "answers are required");
+        }
+        Set<Long> ids = new HashSet<>();
+        p.campaign().getSurveyVersion().questions().forEach(q -> ids.add(q.getId()));
+        for (Submission.Answer a : draft.answers()) {
+            if (a == null || a.questionId() == null || !ids.contains(a.questionId())) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "unknown question in draft");
+            }
+        }
+        String text;
+        try {
+            text = json.writeValueAsString(new Submission(draft.answers()));
+        } catch (JsonProcessingException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "malformed draft");
+        }
+        if (text.length() > CampaignRecipient.MAX_DRAFT) {
+            throw new ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE, "draft too large");
+        }
+        r.setDraftJson(text);
+        r.setDraftSavedAt(LocalDateTime.now());
+        if (r.getStatus() == CampaignRecipient.Status.INVITED || r.getStatus() == CampaignRecipient.Status.PENDING) {
+            r.setStatus(CampaignRecipient.Status.STARTED);
+        }
+        recipients.save(r);
+    }
+
+    /** Stores the answers of a personal link: one submission per link; with allow-edit it is replaced in place. */
+    @Transactional
+    public PersonalStored submitPersonal(String token, Submission submission) {
+        Personal p = openPersonal(token);
+        Campaign c = p.campaign();
+        CampaignRecipient r = recipients.findLockedById(p.recipient().getId()).orElseThrow();
+        boolean edit = r.getSubmissionId() != null;
+        if (edit && !c.isAllowEdit()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "already answered");
+        }
+        LocalDateTime now = LocalDateTime.now();
+        String submissionId = edit ? r.getSubmissionId() : UUID.randomUUID().toString();
+        List<UserResponse> all = validate(c, submission, "rcpt:" + r.getId(), r.getId(), submissionId, now);
+        if (edit) {
+            LocalDateTime first = responses.findBySubmissionId(submissionId).stream()
+                    .map(UserResponse::getSubmissionDate).findFirst().orElse(now);
+            responses.deleteBySubmissionId(submissionId);
+            responses.flush();
+            all.forEach(row -> {
+                row.setSubmissionDate(first);
+                row.setUpdatedAt(now);
+            });
+        }
         responses.saveAll(all);
-        return new Stored(c.getId(), submissionId);
+        r.setStatus(CampaignRecipient.Status.RESPONDED);
+        if (r.getRespondedAt() == null) r.setRespondedAt(now);
+        r.setSubmissionId(submissionId);
+        r.setDraftJson(null);
+        r.setDraftSavedAt(null);
+        recipients.save(r);
+        return new PersonalStored(c.getId(), submissionId, !edit);
+    }
+
+    /** Rebuilds submission-shaped answers from stored rows, so an edit can start from what was sent. */
+    private List<Submission.Answer> answersOf(String submissionId) {
+        Map<Long, List<UserResponse>> byQuestion = new LinkedHashMap<>();
+        for (UserResponse row : responses.findBySubmissionId(submissionId)) {
+            byQuestion.computeIfAbsent(row.getQuestion().getId(), k -> new ArrayList<>()).add(row);
+        }
+        List<Submission.Answer> out = new ArrayList<>();
+        for (var e : byQuestion.entrySet()) {
+            List<UserResponse> rows = e.getValue();
+            Question q = rows.get(0).getQuestion();
+            QuestionType t = q.questionType();
+            UserResponse first = rows.get(0);
+            if (first.getSelectedOption() != null) {
+                List<Long> ids = rows.stream().map(x -> x.getSelectedOption().getId()).toList();
+                String other = rows.stream().map(UserResponse::getTextResponse).filter(java.util.Objects::nonNull).findFirst().orElse(null);
+                out.add(t == QuestionType.MULTIPLE_CHOICE
+                        ? new Submission.Answer(q.getId(), null, null, ids, null, other)
+                        : new Submission.Answer(q.getId(), ids.get(0), null, null, null, other));
+            } else if (first.getNumericResponse() != null) {
+                out.add(new Submission.Answer(q.getId(), null, null, null, String.valueOf(first.getNumericResponse().longValue()), null));
+            } else if (t == QuestionType.YES_NO || t == QuestionType.DATE) {
+                out.add(new Submission.Answer(q.getId(), null, null, null, first.getTextResponse(), null));
+            } else {
+                out.add(new Submission.Answer(q.getId(), null, first.getTextResponse(), null, null, null));
+            }
+        }
+        return out;
     }
 
     /** Validates one answer against its question; fills {@code rows}; returns the value for show-if (null = blank). */

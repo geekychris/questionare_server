@@ -31,3 +31,4 @@ button.secondary { background: transparent; color: var(--accent); border: 1px so
 button:disabled { opacity: .6; cursor: default; }
 .status { color: var(--muted); min-height: 1.5em; }
 @media (min-width: 640px) { main { margin: 2rem auto; } }
+.hp { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }

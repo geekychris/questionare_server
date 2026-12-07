@@ -148,6 +148,67 @@ class LabelingExampleTest {
         assertThat(csv).startsWith("submission_id");
     }
 
+    /**
+     * The same dataset sent as a campaign to a recipient list (docs/examples/labeling/recipients.csv): import the list,
+     * download the personal links, answer through them, and the LabelHive tasks carry data.attributes
+     * (segment, role) but never the email or the name.
+     */
+    @Test
+    void replayingThroughPersonalLinksCarriesTheRecipientAttributesIntoTheTasks() throws Exception {
+        ApiHelper api = new ApiHelper(mvc, json);
+        RequestPostProcessor who = creator();
+        long survey = api.publishedSurvey(who, Files.readString(DIR.resolve("survey.json")));
+        JsonNode campaign = api.campaign(who, survey, "\"name\":\"Labeling example (personal links)\",\"carryAttributes\":true");
+        long id = campaign.get("id").asLong();
+
+        String recipients = Files.readString(DIR.resolve("recipients.csv"));
+        JsonNode imported = json.readTree(mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/recipient-lists/import")
+                        .param("name", "Example people").with(who).with(SecurityMockMvcRequestPostProcessors.csrf()).contentType("text/csv").content(recipients))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(imported.get("imported").asInt()).isEqualTo(60);
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/campaigns/" + id + "/recipients/sync").with(who)
+                        .with(SecurityMockMvcRequestPostProcessors.csrf()).contentType("application/json")
+                        .content("{\"listIds\":[" + imported.get("list").get("id").asLong() + "]}")).andExpect(status().isOk());
+        String links = mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/campaigns/" + id + "/links").with(who)
+                        .with(SecurityMockMvcRequestPostProcessors.csrf())).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+
+        List<JsonNode> rows = lines(DIR.resolve("responses.jsonl"));
+        String[] linkLines = links.trim().split("\r?\n");
+        assertThat(linkLines).hasSize(61);
+        for (int i = 0; i < rows.size(); i++) {
+            String[] cells = linkLines[i + 1].split(",");
+            assertThat(cells[1]).isEqualTo(String.format("person%02d@example.test", i));
+            String token = cells[2].substring(cells[2].lastIndexOf('/') + 1);
+            JsonNode form = json.readTree(mvc.perform(get("/r/k/" + token + "/form")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+            mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/r/k/" + token + "/responses").header("X-Respondent", "1")
+                    .contentType("application/json").content(answers(form, rows.get(i)))).andExpect(status().isCreated());
+        }
+
+        String tasks = mvc.perform(get("/api/campaigns/" + id + "/export?format=labelhive").with(who)).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(tasks).doesNotContain("example.test").doesNotContain("Person ");
+        List<String> normalised = new ArrayList<>();
+        for (String l : tasks.split("\n")) {
+            if (l.isBlank()) continue;
+            JsonNode t = json.readTree(l);
+            assertThat(t.get("data").get("attributes").get("segment").asText()).isIn("free", "team", "enterprise");
+            assertThat(t.get("data").get("attributes").get("role").asText()).isIn("admin", "member", "viewer");
+            normalised.add(stable(t, normalised.size() + 1));
+        }
+        Path file = DIR.resolve("labelhive-tasks-with-attributes.jsonl");
+        if (Boolean.getBoolean("example.update")) {
+            Files.write(file, (String.join("\n", normalised) + "\n").getBytes(StandardCharsets.UTF_8));
+        }
+        List<String> checkedIn = new ArrayList<>();
+        for (JsonNode t : lines(file)) checkedIn.add(t.toString());
+        assertThat(checkedIn).containsExactlyInAnyOrderElementsOf(normalised);
+
+        // the warehouse view has pseudonymous respondents and the attr_ columns, never an email
+        String csv = mvc.perform(get("/api/campaigns/" + id + "/export?format=csv").with(who)).andReturn().getResponse().getContentAsString();
+        assertThat(csv.split("\r?\n")[0]).endsWith("attr_role,attr_segment");
+        assertThat(csv).contains(",r-").doesNotContain("example.test");
+    }
+
     /** Replaces everything that differs between runs (database ids, tokens, times) with fixed values. */
     String stable(JsonNode task, int n) {
         ObjectNode t = task.deepCopy();

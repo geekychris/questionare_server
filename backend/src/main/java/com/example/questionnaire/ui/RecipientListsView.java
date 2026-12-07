@@ -13,6 +13,7 @@ import com.vaadin.flow.component.grid.GridVariant;
 import com.vaadin.flow.component.html.H2;
 import com.vaadin.flow.component.html.Paragraph;
 import com.vaadin.flow.component.icon.VaadinIcon;
+import com.vaadin.flow.component.notification.Notification;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.component.textfield.TextArea;
@@ -82,37 +83,138 @@ public class RecipientListsView extends VerticalLayout {
         return new HorizontalLayout(edit, delete);
     }
 
-    /** Create (id null) or edit a list: a name and one address per line. */
+    /** One row of the editable member table. */
+    static final class Row {
+        String name = "";
+        String email = "";
+        String attrs = "";
+        boolean optedOut;
+    }
+
+    private static String attrText(java.util.Map<String, String> m) {
+        return m == null ? "" : m.entrySet().stream().map(e -> e.getKey() + "=" + e.getValue()).collect(java.util.stream.Collectors.joining("; "));
+    }
+
+    private static java.util.Map<String, String> attrMap(String text) {
+        java.util.Map<String, String> out = new java.util.LinkedHashMap<>();
+        for (String part : text.split(";")) {
+            int i = part.indexOf('=');
+            if (i > 0) out.put(part.substring(0, i).trim(), part.substring(i + 1).trim());
+        }
+        return out;
+    }
+
+    /**
+     * Create (id null) or edit a list: a name, then either paste or upload CSV (name,email + any attribute columns,
+     * with a preview of what will be imported and which rows are wrong) or edit the members in a table.
+     */
     private void edit(Long id) {
         Detail current = id == null ? null : lists.get(id, user);
         Dialog d = new Dialog();
         d.setHeaderTitle(current == null ? "New recipient list" : "Edit " + current.name());
-        d.setWidth("min(640px, 95vw)");
+        d.setWidth("min(1000px, 96vw)");
         TextField name = new TextField("Name");
         name.setMaxLength(RecipientListService.MAX_NAME);
         name.setWidthFull();
-        TextArea members = new TextArea("Addresses");
-        members.setHelperText("One per line: name@example.com or Sam Smith <sam@example.com>. At most "
-                + RecipientListService.MAX_ENTRIES + ".");
-        members.setWidthFull();
-        members.setMinHeight("12em");
+
+        java.util.List<Row> rows = new java.util.ArrayList<>();
+        Grid<Row> table = new Grid<>();
+        table.setHeight("16em");
+        table.addComponentColumn(r -> field(r.name, v -> r.name = v)).setHeader("Name").setFlexGrow(1);
+        table.addComponentColumn(r -> field(r.email, v -> r.email = v)).setHeader("Email").setFlexGrow(2);
+        table.addComponentColumn(r -> {
+            TextField f = field(r.attrs, v -> r.attrs = v);
+            f.setPlaceholder("segment=beta; role=dev");
+            return f;
+        }).setHeader("Attributes (key=value; ...)").setFlexGrow(3);
+        table.addComponentColumn(r -> {
+            com.vaadin.flow.component.html.Span badge = new com.vaadin.flow.component.html.Span(r.optedOut ? "opted out" : "");
+            if (r.optedOut) badge.getElement().getThemeList().add("badge error");
+            return badge;
+        }).setHeader("").setAutoWidth(true);
+        table.addComponentColumn(r -> {
+            Button del = new Button(VaadinIcon.TRASH.create(), e -> {
+                rows.remove(r);
+                table.getDataProvider().refreshAll();
+            });
+            del.addThemeVariants(ButtonVariant.LUMO_TERTIARY_INLINE, ButtonVariant.LUMO_ERROR);
+            del.setAriaLabel("Delete row");
+            return del;
+        }).setHeader("").setAutoWidth(true).setFlexGrow(0);
+        table.setItems(com.vaadin.flow.data.provider.DataProvider.ofCollection(rows));
         if (current != null) {
             name.setValue(current.name());
-            members.setValue(RecipientListService.format(current.members()));
+            for (RecipientListService.Member m : current.members()) {
+                Row r = new Row();
+                r.name = m.name() == null ? "" : m.name();
+                r.email = m.email();
+                r.attrs = attrText(m.attributes());
+                r.optedOut = Boolean.TRUE.equals(m.optedOut());
+                rows.add(r);
+            }
+            table.getDataProvider().refreshAll();
         }
+
+        TextArea csv = new TextArea("Paste CSV");
+        csv.setHelperText("Header row: name,email and any further columns (company, role, segment, ...). Duplicates by email are dropped.");
+        csv.setWidthFull();
+        csv.setMinHeight("8em");
+        csv.setPlaceholder("name,email,company,segment\nAda Lovelace,ada@example.com,Analytical,beta");
+        com.vaadin.flow.component.upload.Upload upload = new com.vaadin.flow.component.upload.Upload();
+        com.vaadin.flow.component.upload.receivers.MemoryBuffer buffer = new com.vaadin.flow.component.upload.receivers.MemoryBuffer();
+        upload.setReceiver(buffer);
+        upload.setAcceptedFileTypes(".csv", "text/csv", "text/plain");
+        upload.setMaxFiles(1);
+        upload.setMaxFileSize(2_000_000);
+        upload.addSucceededListener(e -> {
+            try {
+                csv.setValue(new String(buffer.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8));
+            } catch (java.io.IOException ex) {
+                Notification.show("Could not read the file");
+            }
+        });
+        Paragraph preview = new Paragraph();
+        Button load = new Button("Preview and load into the table", e -> {
+            try {
+                var r = com.example.questionnaire.lists.CsvRecipientParser.parse(csv.getValue());
+                for (RecipientListService.Member m : r.members()) {
+                    Row row = new Row();
+                    row.name = m.name() == null ? "" : m.name();
+                    row.email = m.email();
+                    row.attrs = attrText(m.attributes());
+                    rows.add(row);
+                }
+                table.getDataProvider().refreshAll();
+                preview.setText(r.members().size() + " rows loaded, " + r.duplicates() + " duplicates dropped"
+                        + (r.errors().isEmpty() ? "." : "; skipped: " + r.errors().stream().limit(5)
+                        .map(x -> "line " + x.line() + " (" + x.message() + ")").collect(java.util.stream.Collectors.joining(", "))
+                        + (r.errors().size() > 5 ? " and " + (r.errors().size() - 5) + " more" : "")));
+            } catch (ResponseStatusException ex) {
+                preview.setText(ex.getReason());
+            }
+        });
+        Button addRow = new Button("Add row", VaadinIcon.PLUS.create(), e -> {
+            rows.add(new Row());
+            table.getDataProvider().refreshAll();
+        });
+
         Paragraph error = new Paragraph();
         error.getStyle().set("color", "var(--lumo-error-text-color)");
-        VerticalLayout body = new VerticalLayout(name, members, error);
+        VerticalLayout body = new VerticalLayout(name, csv, upload, load, preview, table, addRow, error);
         body.setPadding(false);
         d.add(body);
 
         Button save = new Button("Save", e -> {
             try {
-                var parsed = RecipientListService.parse(members.getValue());
+                java.util.List<RecipientListService.Member> members = new java.util.ArrayList<>();
+                for (Row r : rows) {
+                    if (r.email.isBlank() && r.name.isBlank() && r.attrs.isBlank()) continue;
+                    members.add(new RecipientListService.Member(r.email, r.name.isBlank() ? null : r.name, attrMap(r.attrs)));
+                }
                 if (current == null) {
-                    lists.create(name.getValue(), parsed, user);
+                    lists.create(name.getValue(), members, user);
                 } else {
-                    lists.update(current.id(), name.getValue(), parsed, user);
+                    lists.update(current.id(), name.getValue(), members, user);
                 }
                 d.close();
                 refresh();
@@ -123,5 +225,13 @@ public class RecipientListsView extends VerticalLayout {
         save.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
         d.getFooter().add(new Button("Cancel", e -> d.close()), save);
         d.open();
+    }
+
+    private static TextField field(String value, java.util.function.Consumer<String> set) {
+        TextField f = new TextField();
+        f.setValue(value);
+        f.setWidthFull();
+        f.addValueChangeListener(e -> set.accept(e.getValue()));
+        return f;
     }
 }

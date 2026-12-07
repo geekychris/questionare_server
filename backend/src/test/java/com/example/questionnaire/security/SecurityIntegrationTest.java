@@ -267,4 +267,29 @@ class SecurityIntegrationTest {
                 .andExpect(content().string(not(containsString("pau_creator"))))
                 .andExpect(content().string(not(containsString(token))));
     }
+
+    @Test
+    void personalAndUnsubscribeLinksArePublicAndCsrfExemptOnlyForTheListedRoutes() throws Exception {
+        String t = "A".repeat(22);
+        // reachable without any login: the controller answers 404 for an unknown token, never a redirect or 401
+        mvc.perform(get("/r/k/" + t)).andExpect(status().isNotFound())
+                .andExpect(header().string("Cache-Control", containsString("no-store")))
+                .andExpect(header().string("Referrer-Policy", "no-referrer"))
+                .andExpect(header().string("Content-Security-Policy", containsString("default-src 'none'")));
+        mvc.perform(get("/r/k/" + t + "/form")).andExpect(status().isNotFound());
+        mvc.perform(get("/r/u/" + t)).andExpect(status().isNotFound());
+        mvc.perform(get("/r/assets/respondCore.js")).andExpect(status().isOk());
+        // the three mutating routes are exempt from the CSRF token (they need a secret token in the path instead)
+        mvc.perform(post("/r/k/" + t + "/responses").header("X-Respondent", "1").contentType("application/json").content("{\"answers\":[]}"))
+                .andExpect(status().isNotFound());
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/r/k/" + t + "/draft").header("X-Respondent", "1")
+                .contentType("application/json").content("{\"answers\":[]}")).andExpect(status().isNotFound());
+        mvc.perform(post("/r/u/" + t)).andExpect(status().isNotFound());
+        // ... and nothing else is: other writes without a token still fail, /api/** needs a login
+        mvc.perform(post("/api/suppressions").contentType("application/json").content("{\"email\":\"a@example.com\"}")).andExpect(status().isForbidden()); // CSRF is checked before the login
+        mvc.perform(post("/api/campaigns/1/send").contentType("application/json").content("{\"kind\":\"invite\"}")).andExpect(status().isForbidden());
+        mvc.perform(post("/api/campaigns/1/send").with(CREATOR).contentType("application/json").content("{\"kind\":\"invite\"}"))
+                .andExpect(status().isForbidden()); // signed in but no CSRF token
+        mvc.perform(get("/api/campaigns/1/recipients")).andExpect(status().isUnauthorized());
+    }
 }
