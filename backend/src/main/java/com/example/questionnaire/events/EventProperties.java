@@ -24,6 +24,8 @@ public class EventProperties {
     private int retentionDays = 14;
     private int timeoutMillis = 10000;
     private int batchSize = 50;
+    /** How long one Kafka send may wait for the broker before the row goes back to PENDING (kept short: it runs on the events scheduler). */
+    private int kafkaSendTimeoutMillis = 3000;
     /** URI of the published data contract, sent as the CloudEvents {@code dataschema}. */
     private String dataschema = ResponseEventFactory.DEFAULT_DATA_SCHEMA;
 
@@ -45,6 +47,8 @@ public class EventProperties {
     public void setRetentionDays(int retentionDays) { this.retentionDays = Math.max(1, retentionDays); }
     public int getTimeoutMillis() { return timeoutMillis; }
     public void setTimeoutMillis(int timeoutMillis) { this.timeoutMillis = timeoutMillis; }
+    public int getKafkaSendTimeoutMillis() { return kafkaSendTimeoutMillis; }
+    public void setKafkaSendTimeoutMillis(int v) { this.kafkaSendTimeoutMillis = Math.max(100, v); }
     public int getBatchSize() { return batchSize; }
     public void setBatchSize(int batchSize) { this.batchSize = Math.max(1, batchSize); }
 

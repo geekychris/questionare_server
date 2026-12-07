@@ -6,6 +6,6 @@ SELECT element_at(r.attributes, 'segment')                                      
        count_if(a.value_number <= 6)                                                    AS detractors,
        round(100.0 * (count_if(a.value_number >= 9) - count_if(a.value_number <= 6)) / count(*), 1) AS nps
 FROM iceberg.surveys.responses r
-JOIN iceberg.surveys.answers a ON a.response_id = r.response_id AND a.question = 'nps'
+JOIN iceberg.surveys.answers a ON a.response_id = r.response_id AND a.question_type = 'NPS'
 GROUP BY 1
 ORDER BY 1

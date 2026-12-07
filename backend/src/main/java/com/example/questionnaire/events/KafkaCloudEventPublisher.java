@@ -41,14 +41,14 @@ public class KafkaCloudEventPublisher implements EventPublisher {
         p.put(ProducerConfig.ENABLE_IDEMPOTENCE_CONFIG, "true");
         p.put(ProducerConfig.CLIENT_ID_CONFIG, "questionnaire-events");
         p.put(ProducerConfig.REQUEST_TIMEOUT_MS_CONFIG, String.valueOf(timeoutMillis));
-        p.put(ProducerConfig.DELIVERY_TIMEOUT_MS_CONFIG, String.valueOf(timeoutMillis * 2));
+        p.put(ProducerConfig.DELIVERY_TIMEOUT_MS_CONFIG, String.valueOf(timeoutMillis));
         p.put(ProducerConfig.MAX_BLOCK_MS_CONFIG, String.valueOf(timeoutMillis));
         return p;
     }
 
     public static KafkaCloudEventPublisher create(EventProperties props, ObjectMapper json) {
-        return new KafkaCloudEventPublisher(new KafkaProducer<>(producerConfig(props.getKafkaBootstrap(), props.getTimeoutMillis())),
-                props.getKafkaTopic(), json, props.getTimeoutMillis() * 2L);
+        return new KafkaCloudEventPublisher(new KafkaProducer<>(producerConfig(props.getKafkaBootstrap(), props.getKafkaSendTimeoutMillis())),
+                props.getKafkaTopic(), json, props.getKafkaSendTimeoutMillis());
     }
 
     @Override

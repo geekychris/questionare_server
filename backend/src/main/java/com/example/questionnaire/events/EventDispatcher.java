@@ -1,5 +1,6 @@
 package com.example.questionnaire.events;
 
+import com.example.questionnaire.config.SchedulingConfig;
 import com.example.questionnaire.warehouse.WarehouseCheckpointRepository;
 import com.example.questionnaire.warehouse.WarehouseProperties;
 import org.slf4j.Logger;
@@ -39,7 +40,7 @@ public class EventDispatcher {
         this.checkpoints = checkpoints;
     }
 
-    @Scheduled(fixedDelayString = "${app.events.poll-millis:2000}", initialDelay = 3000)
+    @Scheduled(scheduler = SchedulingConfig.EVENTS, fixedDelayString = "${app.events.poll-millis:2000}", initialDelay = 3000)
     public void deliverDue() {
         if (!props.isEnabled() || !publisher.configured()) {
             return;
@@ -91,7 +92,7 @@ public class EventDispatcher {
     }
 
     /** Deletes SENT (and, in warehouse-only mode, UNPUBLISHED) rows past retention, but only those the warehouse sink has already read (or when it is off). */
-    @Scheduled(fixedDelay = 3_600_000, initialDelay = 60_000)
+    @Scheduled(scheduler = SchedulingConfig.EVENTS, fixedDelay = 3_600_000, initialDelay = 60_000)
     @Transactional
     public void purge() {
         if (!props.isEnabled() && !warehouse.enabled()) {

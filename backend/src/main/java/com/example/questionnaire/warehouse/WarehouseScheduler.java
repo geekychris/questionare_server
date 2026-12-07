@@ -1,5 +1,6 @@
 package com.example.questionnaire.warehouse;
 
+import com.example.questionnaire.config.SchedulingConfig;
 import com.example.questionnaire.events.Pseudonymizer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -33,7 +34,7 @@ public class WarehouseScheduler {
         this.lake = props.enabled() ? new TrinoLakeWriter(new TrinoClient(props), props, WarehouseTables.MIGRATIONS) : null;
     }
 
-    @Scheduled(fixedDelayString = "${app.warehouse.poll-millis:30000}", initialDelay = 10000)
+    @Scheduled(scheduler = SchedulingConfig.WAREHOUSE, fixedDelayString = "${app.warehouse.poll-millis:30000}", initialDelay = 10000)
     public void tick() {
         if (props.enabled()) {
             runOnce(lake);
