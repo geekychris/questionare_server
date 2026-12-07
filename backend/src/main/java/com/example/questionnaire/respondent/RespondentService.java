@@ -1,5 +1,6 @@
 package com.example.questionnaire.respondent;
 
+import com.example.questionnaire.events.OutboxService;
 import com.example.questionnaire.model.AnswerOption;
 import com.example.questionnaire.model.Campaign;
 import com.example.questionnaire.model.Question;
@@ -50,9 +51,11 @@ public class RespondentService {
     private final ObjectMapper json;
     private final CampaignRecipientRepository recipients;
     private final RecipientTokenRepository tokens;
+    private final OutboxService events;
 
     public RespondentService(CampaignRepository campaigns, UserResponseRepository responses, ObjectMapper json,
-                             CampaignRecipientRepository recipients, RecipientTokenRepository tokens) {
+                             CampaignRecipientRepository recipients, RecipientTokenRepository tokens, OutboxService events) {
+        this.events = events;
         this.campaigns = campaigns;
         this.responses = responses;
         this.json = json;
@@ -138,6 +141,8 @@ public class RespondentService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "already answered");
         }
         responses.saveAll(all);
+        // Same transaction as the answers: a stored response always has its event (SURVEY-4).
+        events.record(c, submissionId, all, respondentId, null, false);
         return new Stored(c.getId(), submissionId);
     }
 
@@ -317,6 +322,7 @@ public class RespondentService {
             });
         }
         responses.saveAll(all);
+        events.record(c, submissionId, all, "rcpt:" + r.getId(), r.getId(), edit);
         r.setStatus(CampaignRecipient.Status.RESPONDED);
         if (r.getRespondedAt() == null) r.setRespondedAt(now);
         r.setSubmissionId(submissionId);

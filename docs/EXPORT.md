@@ -21,6 +21,25 @@ prefixed with `'` so spreadsheets do not run them.
 `GET /api/surveys/{id}/schema` is the column dictionary and a JSON Schema across all published versions with
 `firstSeenVersion` per column, so a loader can add columns as versions appear.
 
+## Download a whole campaign as one file
+
+`GET /api/campaigns/{id}/download?format=csv|parquet&shape=wide|long` (same owner-or-admin rule as the export; 400 for other
+values) streams **every** submission as an attachment (`campaign-<id>-<shape>.<format>`). It walks the cursor pages one transaction
+at a time, so memory stays flat. The *Results* page of a campaign has *Download CSV* and *Download Parquet* buttons (wide).
+
+* `csv`: the same cells and formula guard as `/export`; `wide` columns are fixed for the whole file (the survey's columns across all
+  published versions, `_other` columns, `edited_at`, `attr_*`).
+* `parquet`, `wide`: flat, uncompressed. `submission_id` (required string), `campaign_id`, `survey_id` (int64), `survey_version` (int32),
+  `submitted_at`, `respondent` and every other answer column as optional string (multiple choice is a JSON array), except rating and NPS
+  columns, which are int64. A column added by a later survey version is null for older rows.
+* `parquet`, `long`: the warehouse's `answers` columns (`response_id, campaign_id, survey_id, survey_version, question, question_type,
+  value, value_number (double), value_choice`).
+
+The respondent in a download is the same `r-<id>` as in `/export`, not the warehouse pseudonym.
+
+**Preferred feed for a warehouse:** the event + sink path in [WAREHOUSE.md](WAREHOUSE.md) (incremental, idempotent, no polling by the
+consumer). The pull loop below stays for people without the bus.
+
 Warehouse loop (pseudo):
 
 ```bash

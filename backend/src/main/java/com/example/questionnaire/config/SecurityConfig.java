@@ -116,6 +116,8 @@ public class SecurityConfig extends VaadinWebSecurity {
                 // The survey builder page and its modules: signed-in admins and creators only.
                 .requestMatchers(antMatcher("/builder"), antMatcher("/builder/**")).hasAnyRole("ADMIN", "CREATOR")
                 .requestMatchers(antMatcher("/api/responses/**")).hasRole("ADMIN")
+                // Operations on the event outbox and the published data contract (SURVEY-4): admins only.
+                .requestMatchers(antMatcher("/api/admin/**")).hasRole("ADMIN")
                 // The opt-out list: creators may add an address (POST), only admins read or remove entries.
                 .requestMatchers(antMatcher(HttpMethod.GET, "/api/suppressions"), antMatcher(HttpMethod.DELETE, "/api/suppressions/**")).hasRole("ADMIN")
                 .requestMatchers(antMatcher("/api/**")).hasAnyRole("ADMIN", "CREATOR")

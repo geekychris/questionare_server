@@ -1,0 +1,53 @@
+# Adds the warehouse stack (MinIO, Nessie, Trino) next to the app for a local demo, and turns the sink on:
+#   docker compose -f docker-compose.yml -f docker-compose.warehouse.yml up --build
+# Everything is for local use only (no Trino auth). Export MINIO_ROOT_USER, MINIO_ROOT_PASSWORD and WAREHOUSE_PSEUDONYM_SALT first, e.g.
+#   export MINIO_ROOT_USER=$(openssl rand -hex 16) MINIO_ROOT_PASSWORD=$(openssl rand -hex 16) WAREHOUSE_PSEUDONYM_SALT=$(openssl rand -hex 32)
+# . See docs/WAREHOUSE.md.
+services:
+  backend:
+    environment:
+      EVENTS_ENABLED: "true"
+      WAREHOUSE_PSEUDONYM_SALT: ${WAREHOUSE_PSEUDONYM_SALT:?export a random WAREHOUSE_PSEUDONYM_SALT (e.g. openssl rand -hex 32)}
+      WAREHOUSE_TRINO_URL: jdbc:trino://trino:8080
+      WAREHOUSE_POLL_MILLIS: "5000"
+    depends_on: [trino]
+
+  minio:
+    image: cgr.dev/chainguard/minio:latest
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?}
+    ports: ["19001:9001"]
+
+  minio-init:
+    image: cgr.dev/chainguard/minio-client:latest-dev
+    depends_on:
+      minio: {condition: service_started}
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?}
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        for i in $$(seq 1 60); do
+          mc alias set local http://minio:9000 "$$MINIO_ROOT_USER" "$$MINIO_ROOT_PASSWORD" >/dev/null 2>&1 && break
+          sleep 2
+        done
+        mc mb --ignore-existing local/warehouse
+
+  nessie:
+    image: ghcr.io/projectnessie/nessie:0.99.0
+
+  trino:
+    image: trinodb/trino:455
+    depends_on:
+      minio-init: {condition: service_completed_successfully}
+      nessie: {condition: service_started}
+    ports: ["18080:8080"]
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?}
+    volumes:
+      - ./warehouse/test-stack/trino/etc/catalog/iceberg.properties:/etc/trino/catalog/iceberg.properties:ro

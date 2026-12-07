@@ -1,0 +1,47 @@
+# Test/demo stack for the warehouse sink (docs/WAREHOUSE.md): MinIO (S3) + Nessie (Iceberg catalog) + Trino.
+# Same three pieces as cloud-stack's saaspack, small enough for a laptop or a CI job.
+#   scripts/warehouse-stack.sh up | wait | down   (up generates random MinIO credentials; with plain
+#   `docker compose` export MINIO_ROOT_USER and MINIO_ROOT_PASSWORD first)
+# Trino JDBC:  jdbc:trino://localhost:18080   Nessie: http://localhost:19120   MinIO console: http://localhost:19001
+name: survey-warehouse
+services:
+  minio:
+    image: cgr.dev/chainguard/minio:latest
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?}
+    ports: ["19000:9000", "19001:9001"]
+
+  minio-init:
+    image: cgr.dev/chainguard/minio-client:latest-dev
+    depends_on:
+      minio: {condition: service_started}
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?}
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        for i in $$(seq 1 60); do
+          mc alias set local http://minio:9000 "$$MINIO_ROOT_USER" "$$MINIO_ROOT_PASSWORD" >/dev/null 2>&1 && break
+          sleep 2
+        done
+        mc mb --ignore-existing local/warehouse
+
+  nessie:
+    image: ghcr.io/projectnessie/nessie:0.99.0
+    ports: ["19120:19120"]
+
+  trino:
+    image: trinodb/trino:455
+    depends_on:
+      minio-init: {condition: service_completed_successfully}
+      nessie: {condition: service_started}
+    ports: ["18080:8080"]
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?}
+    volumes:
+      - ./trino/etc/catalog/iceberg.properties:/etc/trino/catalog/iceberg.properties:ro

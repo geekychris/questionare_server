@@ -69,6 +69,35 @@ app:
   webhooks:
     allowed-hosts: ${WEBHOOK_ALLOWED_HOSTS:}
     secret: ${WEBHOOK_SECRET:}
+  # Response events and the data warehouse (docs/WAREHOUSE.md). Everything is off by default.
+  # With events enabled (or the warehouse sink on) a pseudonym salt is required: it keys the respondent ids.
+  pseudonym:
+    salt: ${WAREHOUSE_PSEUDONYM_SALT:}
+    salt-file: ${WAREHOUSE_PSEUDONYM_SALT_FILE:}
+  events:
+    enabled: ${EVENTS_ENABLED:false}
+    # HTTP CloudEvents ingress (structured mode), bearer token read from token-file; or Kafka when a bootstrap is set.
+    url: ${EVENTS_URL:}
+    token-file: ${EVENTS_TOKEN_FILE:}
+    kafka-bootstrap: ${EVENTS_KAFKA_BOOTSTRAP:}
+    kafka-topic: ${EVENTS_KAFKA_TOPIC:survey.responses}
+    # URI of the published data contract, sent as the CloudEvents dataschema (docs/WAREHOUSE.md).
+    dataschema: ${EVENTS_DATASCHEMA:urn:questionnaire:schema:survey-response:1}
+    max-attempts: ${EVENTS_MAX_ATTEMPTS:12}
+    retention-days: ${EVENTS_RETENTION_DAYS:14}
+  warehouse:
+    # Trino JDBC URL, e.g. jdbc:trino://trino:8080; empty = the sink is off.
+    url: ${WAREHOUSE_TRINO_URL:}
+    user: ${WAREHOUSE_TRINO_USER:questionnaire}
+    password-file: ${WAREHOUSE_TRINO_PASSWORD_FILE:}
+    catalog: ${WAREHOUSE_CATALOG:iceberg}
+    schema: ${WAREHOUSE_SCHEMA:surveys}
+    poll-millis: ${WAREHOUSE_POLL_MILLIS:30000}
+  # Publishing the data contract to Data Steward (optional).
+  datasteward:
+    url: ${DATASTEWARD_URL:}
+    token-file: ${DATASTEWARD_TOKEN_FILE:}
+    project: ${DATASTEWARD_PROJECT:surveys}
   oidc:
     issuer: ${OIDC_ISSUER:}
     backchannel-url: ${OIDC_BACKCHANNEL_URL:}

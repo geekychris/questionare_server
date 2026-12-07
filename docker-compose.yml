@@ -34,6 +34,11 @@ services:
       DB_PORT: "3306"
       DB_NAME: questionare
       DB_USERNAME: questionare
+      # Response events and the warehouse sink are off by default; docker-compose.warehouse.yml turns them on
+      # next to a local Nessie + MinIO + Trino. Variables are listed in docs/WAREHOUSE.md.
+      # EVENTS_ENABLED: "true"
+      # WAREHOUSE_PSEUDONYM_SALT: "<long random string, never change it>"
+      # WAREHOUSE_TRINO_URL: jdbc:trino://trino:8080
     depends_on:
       mysql:
         condition: service_healthy

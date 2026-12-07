@@ -25,6 +25,11 @@
              later 24.9.x and all 24.10.x fail -Pproduction with "A license is required".
              The free way forward is Vaadin 25 (needs Spring Boot 4 / Java 21). -->
         <vaadin.version>24.9.18</vaadin.version>
+        <!-- SURVEY-4: the Trino integration test needs the compose stack (warehouse/test-stack); `mvn -Pwarehouse-it -Dtest=TrinoWarehouseIT verify` runs it. -->
+        <excludedGroups>warehouse-it</excludedGroups>
+        <trino.version>455</trino.version>
+        <parquet.version>1.15.2</parquet.version>
+        <hadoop.version>3.4.1</hadoop.version>
     </properties>
     
     <dependencies>
@@ -84,6 +89,12 @@
         </dependency>
         
         <dependency>
+            <groupId>com.networknt</groupId>
+            <artifactId>json-schema-validator</artifactId>
+            <version>1.5.6</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
             <groupId>org.springframework.security</groupId>
             <artifactId>spring-security-test</artifactId>
             <scope>test</scope>
@@ -104,6 +115,35 @@
             <groupId>org.testcontainers</groupId>
             <artifactId>mysql</artifactId>
             <scope>test</scope>
+        </dependency>
+
+        <!-- SURVEY-4: warehouse sink talks to Trino (Iceberg/Nessie) over JDBC; events may go to Kafka;
+             Parquet downloads use parquet-hadoop (the shaded hadoop client only supplies Configuration). -->
+        <dependency>
+            <groupId>io.trino</groupId>
+            <artifactId>trino-jdbc</artifactId>
+            <version>${trino.version}</version>
+            <scope>runtime</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.apache.kafka</groupId>
+            <artifactId>kafka-clients</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.apache.parquet</groupId>
+            <artifactId>parquet-hadoop</artifactId>
+            <version>${parquet.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.apache.hadoop</groupId>
+            <artifactId>hadoop-client-api</artifactId>
+            <version>${hadoop.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.apache.hadoop</groupId>
+            <artifactId>hadoop-client-runtime</artifactId>
+            <version>${hadoop.version}</version>
+            <scope>runtime</scope>
         </dependency>
     </dependencies>
     
@@ -141,6 +181,13 @@
     </build>
     
     <profiles>
+        <profile>
+            <id>warehouse-it</id>
+            <properties>
+                <excludedGroups>none</excludedGroups>
+                <groups>warehouse-it</groups>
+            </properties>
+        </profile>
         <profile>
             <id>production</id>
             <properties>

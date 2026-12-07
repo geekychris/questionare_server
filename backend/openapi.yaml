@@ -14,6 +14,7 @@ tags:
   - name: surveys
   - name: campaigns
   - name: respondents
+  - name: admin
   - name: export
   - name: recipient-lists
 paths:
@@ -91,6 +92,26 @@ paths:
         - {name: limit, in: query, schema: {type: integer, default: 0}, description: submissions per page (0 = server default)}
         - {name: field, in: query, schema: {type: string}, description: labelhive only; machine name of the question to label}
       responses: {'200': {description: rows, headers: {X-Next-Cursor: {schema: {type: string}}}}}
+  /api/campaigns/{id}/download:
+    get:
+      tags: [export]
+      summary: The whole campaign as one CSV or Parquet file (attachment)
+      description: Same owner-or-admin check as /export. Walks the cursor pages, so memory stays flat. Parquet is flat and uncompressed; `shape=long` has the warehouse `answers` columns.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+        - {name: format, in: query, schema: {type: string, enum: [csv, parquet], default: csv}}
+        - {name: shape, in: query, schema: {type: string, enum: [wide, long], default: wide}}
+      responses: {'200': {description: the file}, '400': {description: bad format or shape}, '403': {description: not allowed}, '404': {description: unknown or not yours}}
+  /api/admin/events/status:
+    get: {tags: [admin], summary: 'Event outbox counts by status, oldest pending age, build failures (admin)', responses: {'200': {description: status}}}
+  /api/admin/events/backfill:
+    post: {tags: [admin], summary: 'Create events for stored responses that have none; idempotent (admin)', responses: {'200': {description: '{created}'}, '409': {description: pseudonym salt not set}}}
+  /api/admin/events/requeue:
+    post: {tags: [admin], summary: 'Put FAILED events back in the queue (admin)', responses: {'200': {description: '{requeued}'}}}
+  /api/admin/contract:
+    get: {tags: [admin], summary: 'The response data contract (JSON Schema with x-pii classes) (admin)', responses: {'200': {description: schema}}}
+  /api/admin/contract/publish:
+    post: {tags: [admin], summary: 'Publish the contract to Data Steward project surveys (admin; request shape ASSUMED)', responses: {'200': {description: published}, '409': {description: not configured}, '502': {description: Data Steward refused or is unreachable}}}
   /r/{token}:
     get: {tags: [respondents], summary: 'The survey page (public, mobile first)', parameters: [{name: token, in: path, required: true, schema: {type: string}}], responses: {'200': {description: HTML}, '404': {description: unknown token}, '410': {description: closed}}}
   /r/{token}/form:

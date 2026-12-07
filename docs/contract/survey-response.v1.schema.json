@@ -1,0 +1,114 @@
+{
+  "$schema" : "https://json-schema.org/draft/2020-12/schema",
+  "$id" : "urn:questionnaire:schema:survey-response:1",
+  "title" : "Survey response submitted (data of survey.response.submitted)",
+  "description" : "Additive-only within major version 1. An email address, a name or a raw sign-in subject is never present.",
+  "type" : "object",
+  "required" : [ "responseId", "surveyId", "surveyKey", "surveyVersion", "campaignId", "respondentId", "submittedAt", "revision", "answers", "answerRows" ],
+  "properties" : {
+    "responseId" : {
+      "type" : "string",
+      "description" : "Id of the response (submission); stable across edits",
+      "x-pii" : "none"
+    },
+    "surveyId" : {
+      "type" : "integer",
+      "description" : "Survey id",
+      "x-pii" : "none"
+    },
+    "surveyKey" : {
+      "type" : "string",
+      "description" : "Stable key of the survey",
+      "x-pii" : "none"
+    },
+    "surveyVersion" : {
+      "type" : "integer",
+      "description" : "Version of the survey that was answered",
+      "x-pii" : "none"
+    },
+    "campaignId" : {
+      "type" : "integer",
+      "description" : "Campaign the response belongs to",
+      "x-pii" : "none"
+    },
+    "respondentId" : {
+      "type" : [ "string", "null" ],
+      "description" : "Campaign-scoped pseudonym (p-<32 hex>); null for anonymous open-link responses. Never an email, name or sign-in subject",
+      "x-pii" : "pseudonymous-identifier"
+    },
+    "submittedAt" : {
+      "type" : "string",
+      "description" : "When the response was first submitted (UTC)",
+      "x-pii" : "none",
+      "format" : "date-time"
+    },
+    "revision" : {
+      "type" : "integer",
+      "description" : "1 = as first submitted; increases with each edit",
+      "x-pii" : "none",
+      "minimum" : 1
+    },
+    "editedAt" : {
+      "type" : [ "string", "null" ],
+      "description" : "When the response was last edited (UTC), if ever",
+      "x-pii" : "none",
+      "format" : "date-time"
+    },
+    "attributes" : {
+      "type" : "object",
+      "description" : "Recipient attributes (for example segment); present only when the campaign carries attributes",
+      "x-pii" : "quasi-identifier",
+      "additionalProperties" : {
+        "type" : [ "string", "null" ]
+      }
+    },
+    "answers" : {
+      "type" : "object",
+      "description" : "Answers keyed by question machine name: choice value code, list of codes (multiple choice), number, or text; free text can contain personal data",
+      "x-pii" : "may-contain-pii",
+      "additionalProperties" : {
+        "type" : [ "string", "number", "array" ],
+        "items" : {
+          "type" : "string"
+        }
+      }
+    },
+    "answerRows" : {
+      "type" : "array",
+      "description" : "The answers in long format: one row per answer, one per picked option",
+      "x-pii" : "may-contain-pii",
+      "items" : {
+        "type" : "object",
+        "properties" : {
+          "question" : {
+            "type" : "string",
+            "description" : "Question machine name",
+            "x-pii" : "none"
+          },
+          "questionType" : {
+            "type" : "string",
+            "description" : "Question type",
+            "x-pii" : "none"
+          },
+          "value" : {
+            "type" : [ "string", "null" ],
+            "description" : "The answer as text",
+            "x-pii" : "may-contain-pii"
+          },
+          "valueNumber" : {
+            "type" : [ "number", "null" ],
+            "description" : "Numeric answer (rating, NPS)",
+            "x-pii" : "none"
+          },
+          "valueChoice" : {
+            "type" : [ "string", "null" ],
+            "description" : "Picked option's value code",
+            "x-pii" : "none"
+          }
+        },
+        "required" : [ "question", "questionType", "value", "valueNumber", "valueChoice" ]
+      }
+    }
+  },
+  "x-never-present" : [ "email", "name", "oidc-subject" ]
+}
