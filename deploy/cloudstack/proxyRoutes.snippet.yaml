@@ -1,0 +1,2 @@
+# Survey respondents answer at /r/<token> without an account.
+- {name: survey, service: mp2/questionnaire, exposure: login, publicPaths: [/r/]}
