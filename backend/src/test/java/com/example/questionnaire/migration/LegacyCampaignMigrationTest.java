@@ -89,7 +89,7 @@ class LegacyCampaignMigrationTest {
         assertThat(qs).hasSize(4);
         assertThat(qs.stream().map(q -> q.get("QID")).distinct()).hasSize(4).doesNotContainNull();
         assertThat(qs.get(0).get("MACHINE_NAME")).isEqualTo("where_shall_we_eat");
-        assertThat(qs.get(0).get("TYPE")).isEqualTo("MULTIPLE_CHOICE");
+        assertThat(qs.get(0).get("TYPE")).isEqualTo("SINGLE_CHOICE");
         assertThat(qs.get(0).get("SURVEY_VERSION_ID")).isEqualTo(1L);
         assertThat(qs.get(1).get("TYPE")).isEqualTo("SHORT_TEXT");
         // a duplicate text in the same survey gets _2; a null type with no options is a text question
@@ -145,6 +145,39 @@ class LegacyCampaignMigrationTest {
         assertThat(jdbc.queryForObject("select count(*) from user_responses where campaign_id = 1", Integer.class)).isEqualTo(5);
         // the closed legacy campaign still answers 410
         mvc.perform(get("/r/BBBBBBBBBBBBBBBBBBBBBB/form")).andExpect(status().isGone());
+    }
+
+    @Test
+    void legacyYesNoQuestionRefusesTwoAnswers() throws Exception {
+        mvc.perform(get("/r/AAAAAAAAAAAAAAAAAAAAAA/form")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.sections[0].questions[0].type").value("SINGLE_CHOICE"));
+        Integer before = jdbc.queryForObject("select count(*) from user_responses", Integer.class);
+        String two = "{\"answers\":[{\"questionId\":1,\"optionIds\":[1,2]}]}";
+        mvc.perform(TestData.submit("AAAAAAAAAAAAAAAAAAAAAA", two)).andExpect(status().is4xxClientError());
+        assertThat(jdbc.queryForObject("select count(*) from user_responses", Integer.class)).isEqualTo(before);
+    }
+
+    @Test
+    void repairsDatabasesMigratedByTheEarlierBuild() {
+        long builderQ = 900;
+        jdbc.update("insert into questions (id, text, type, required, order_index, campaign_id, survey_version_id, section_id, qid, machine_name) "
+                + "values (?, 'Pick many', 'MULTIPLE_CHOICE', false, 9, null, 1, 1, 'builder-made-q', 'pick_many')", builderQ);
+        try {
+            jdbc.update("update questions set type = 'MULTIPLE_CHOICE' where id = 1");
+            jdbc.update("delete from schema_migrations where id = ?", LegacyCampaignMigration.REPAIR_MARKER);
+            assertThat(migration.migrate()).isZero();
+            assertThat(jdbc.queryForObject("select type from questions where id = 1", String.class)).isEqualTo("SINGLE_CHOICE");
+            assertThat(jdbc.queryForObject("select type from questions where id = ?", String.class, builderQ)).isEqualTo("MULTIPLE_CHOICE");
+            // a second run changes nothing, even for a legacy-origin row set back by hand
+            jdbc.update("update questions set type = 'MULTIPLE_CHOICE' where id = 1");
+            migration.migrate();
+            assertThat(jdbc.queryForObject("select type from questions where id = 1", String.class)).isEqualTo("MULTIPLE_CHOICE");
+            assertThat(jdbc.queryForObject("select count(*) from schema_migrations where id = ?", Integer.class,
+                    LegacyCampaignMigration.REPAIR_MARKER)).isEqualTo(1);
+        } finally {
+            jdbc.update("update questions set type = 'SINGLE_CHOICE' where id = 1");
+            jdbc.update("delete from questions where id = ?", builderQ);
+        }
     }
 
     @org.springframework.transaction.annotation.Transactional

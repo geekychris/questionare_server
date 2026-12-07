@@ -1,0 +1,3 @@
+{"title":"Ideas","description":"","active":true,"requireLogin":false,"endDate":null,
+ "questions":[{"text":"What should we build next?","type":"TEXT","required":true,"orderIndex":1,"options":[]}],
+ "webhookUrl":null,"webhookEvents":null}

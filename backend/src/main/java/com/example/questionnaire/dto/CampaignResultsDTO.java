@@ -26,6 +26,7 @@ public class CampaignResultsDTO {
         private Long questionId;
         private String text;
         private String type;
+        private String questionType;
         private String machineName;
         private Double average;
         private long answered;
@@ -38,6 +39,9 @@ public class CampaignResultsDTO {
         public void setText(String text) { this.text = text; }
         public String getType() { return type; }
         public void setType(String type) { this.type = type; }
+        /** The precise question type (SHORT_TEXT, NPS, ...); {@code type} is the legacy-compatible one. */
+        public String getQuestionType() { return questionType; }
+        public void setQuestionType(String questionType) { this.questionType = questionType; }
         public String getMachineName() { return machineName; }
         public void setMachineName(String machineName) { this.machineName = machineName; }
         public Double getAverage() { return average; }

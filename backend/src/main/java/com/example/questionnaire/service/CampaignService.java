@@ -15,6 +15,8 @@ import com.example.questionnaire.repository.SurveyRepository;
 import com.example.questionnaire.repository.UserResponseRepository;
 import com.example.questionnaire.security.CurrentUser;
 import com.example.questionnaire.security.ShareTokens;
+import com.example.questionnaire.survey.SurveyDocument;
+import com.example.questionnaire.survey.SurveyService;
 import com.example.questionnaire.webhook.WebhookDeliveryRepository;
 import com.example.questionnaire.webhook.WebhookProperties;
 import com.example.questionnaire.webhook.WebhookService;
@@ -27,6 +29,7 @@ import org.springframework.util.StringUtils;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -48,12 +51,15 @@ public class CampaignService {
     private final WebhookProperties webhookProps;
     private final WebhookDeliveryRepository webhookDeliveries;
     private final ApplicationEventPublisher events;
+    private final SurveyService surveyService;
 
     public CampaignService(CampaignRepository campaignRepository, SurveyRepository surveys,
                            UserResponseRepository responseRepository, RecipientListRepository recipientLists,
                            @Value("${app.public-url:}") String publicUrl, WebhookProperties webhookProps,
-                           WebhookDeliveryRepository webhookDeliveries, ApplicationEventPublisher events) {
+                           WebhookDeliveryRepository webhookDeliveries, ApplicationEventPublisher events,
+                           SurveyService surveyService) {
         this.events = events;
+        this.surveyService = surveyService;
         this.campaignRepository = campaignRepository;
         this.surveys = surveys;
         this.responseRepository = responseRepository;
@@ -119,6 +125,88 @@ public class CampaignService {
             WebhookService.apply(webhookProps, c, dto.getWebhookUrl(), dto.getWebhookEvents());
         }
         return convertToDTO(campaignRepository.save(c));
+    }
+
+    /**
+     * Compatibility for callers of the pre-SURVEY-2 API (the FaaS survey-create function): a body with questions and
+     * no surveyId creates a survey, publishes it, then the campaign, all in one transaction (any failure leaves
+     * nothing behind). The old MULTIPLE_CHOICE meant "pick one", so it becomes SINGLE_CHOICE; TEXT becomes SHORT_TEXT.
+     */
+    @Transactional
+    public CampaignDTO createLegacyCampaign(CampaignDTO dto, CurrentUser user) {
+        requireManager(user);
+        String title = dto.getName();
+        if (!StringUtils.hasText(title)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "title is required");
+        }
+        // questions go in by orderIndex (the old API's ordering), ties and missing indexes keep the given order
+        List<CampaignDTO.LegacyQuestion> given = new ArrayList<>(dto.getQuestions());
+        for (int k = 0; k < given.size(); k++) {
+            if (given.get(k) == null || !StringUtils.hasText(given.get(k).getText())) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "question " + (k + 1) + ": text is required");
+            }
+            if (given.get(k).getOrderIndex() == null) {
+                given.get(k).setOrderIndex(k + 1);
+            }
+        }
+        given.sort(java.util.Comparator.comparing(CampaignDTO.LegacyQuestion::getOrderIndex)); // stable
+        List<SurveyDocument.QuestionDoc> ordered = new ArrayList<>();
+        for (CampaignDTO.LegacyQuestion lq : given) {
+            List<SurveyDocument.OptionDoc> opts = new ArrayList<>();
+            if (lq.getOptions() != null) {
+                List<CampaignDTO.LegacyOption> os = new ArrayList<>(lq.getOptions());
+                os.sort(java.util.Comparator.comparing(o -> o.getOrderIndex() == null ? 0 : o.getOrderIndex()));
+                os.forEach(o -> opts.add(new SurveyDocument.OptionDoc(null, o.getText(), null)));
+            }
+            ordered.add(new SurveyDocument.QuestionDoc(null, lq.getMachineName(), legacyType(lq.getType(), !opts.isEmpty()),
+                    lq.getText(), lq.getRequired() == null || lq.getRequired(), null, null, opts));
+        }
+        SurveyDocument created = surveyService.create(title.trim(), null, user);
+        SurveyDocument body = new SurveyDocument(null, null, null, null, null, null, null, null, title.trim(),
+                StringUtils.hasText(dto.getDescription()) ? dto.getDescription() : null,
+                List.of(new SurveyDocument.SectionDoc(null, null, ordered)));
+        surveyService.saveDraft(created.id(), body, user);
+        surveyService.publish(created.id(), user);
+        CampaignDTO create = new CampaignDTO();
+        create.setSurveyId(created.id());
+        create.setName(title.trim());
+        create.setActive(dto.getActive());
+        create.setRequireLogin(dto.isRequireLogin());
+        create.setStartDate(dto.getStartDate());
+        create.setEndDate(dto.getEndDate());
+        create.setWebhookUrl(dto.getWebhookUrl());
+        create.setWebhookEvents(dto.getWebhookEvents());
+        CampaignDTO out = createCampaign(create, user);
+        Campaign saved = campaignRepository.findById(out.getId()).orElseThrow();
+        out.setQuestions(saved.getSurveyVersion().questions().stream().map(q -> {
+            CampaignDTO.LegacyQuestion lq = new CampaignDTO.LegacyQuestion();
+            lq.setId(q.getId());
+            lq.setText(q.getText());
+            lq.setType(q.getType());
+            lq.setRequired(q.isRequired());
+            lq.setOrderIndex(q.getOrderIndex());
+            lq.setMachineName(q.getMachineName());
+            lq.setOptions(q.getOptions().stream().map(o -> {
+                CampaignDTO.LegacyOption lo = new CampaignDTO.LegacyOption();
+                lo.setId(o.getId());
+                lo.setText(o.getText());
+                lo.setOrderIndex(o.getOrderIndex());
+                return lo;
+            }).toList());
+            return lq;
+        }).toList());
+        return out;
+    }
+
+    private static String legacyType(String type, boolean hasOptions) {
+        if (!StringUtils.hasText(type)) {
+            return (hasOptions ? QuestionType.SINGLE_CHOICE : QuestionType.SHORT_TEXT).name();
+        }
+        return switch (type.trim().toUpperCase()) {
+            case "MULTIPLE_CHOICE", "CHOICE" -> QuestionType.SINGLE_CHOICE.name();
+            case "TEXT" -> QuestionType.SHORT_TEXT.name();
+            default -> type.trim().toUpperCase();
+        };
     }
 
     @Transactional
@@ -212,7 +300,7 @@ public class CampaignService {
             CampaignResultsDTO.QuestionResult qr = new CampaignResultsDTO.QuestionResult();
             qr.setQuestionId(q.getId());
             qr.setText(q.getText());
-            qr.setType(q.getType());
+            setTypes(qr, q);
             qr.setMachineName(q.getMachineName());
             prefill(qr, q);
             byName.put(q.getMachineName(), qr);
@@ -224,7 +312,7 @@ public class CampaignService {
             if (qr == null) {
                 qr = new CampaignResultsDTO.QuestionResult();
                 qr.setText(q.getText());
-                qr.setType(q.getType());
+                setTypes(qr, q);
                 qr.setMachineName(q.getMachineName());
                 byName.put(q.getMachineName(), qr);
                 out.getQuestions().add(qr);
@@ -263,6 +351,17 @@ public class CampaignService {
         }
         sums.forEach((k, s) -> byName.get(k).setAverage(s[0] / s[1]));
         return out;
+    }
+
+    /**
+     * {@code questionType} is exact. {@code type} keeps the pre-SURVEY-2 contract for free-text questions:
+     * the FaaS survey-results function lists a question's textAnswers only when {@code type === 'TEXT'}.
+     */
+    private static void setTypes(CampaignResultsDTO.QuestionResult qr, Question q) {
+        qr.setQuestionType(q.getType());
+        QuestionType t = q.questionType();
+        boolean text = t == QuestionType.SHORT_TEXT || t == QuestionType.LONG_TEXT || t == QuestionType.DATE;
+        qr.setType(text ? "TEXT" : q.getType());
     }
 
     private static void prefill(CampaignResultsDTO.QuestionResult qr, Question q) {

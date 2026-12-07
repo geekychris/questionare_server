@@ -49,7 +49,9 @@ public class CampaignController {
     @PostMapping
     public ResponseEntity<CampaignDTO> createCampaign(@RequestBody CampaignDTO dto, Authentication auth) {
         CurrentUser user = CurrentUser.from(auth);
-        CampaignDTO saved = campaignService.createCampaign(dto, user);
+        // pre-SURVEY-2 callers (FaaS survey-create function) send questions and no surveyId
+        boolean legacy = dto != null && dto.getSurveyId() == null && dto.getQuestions() != null && !dto.getQuestions().isEmpty();
+        CampaignDTO saved = legacy ? campaignService.createLegacyCampaign(dto, user) : campaignService.createCampaign(dto, user);
         log.info("campaign {} created by {} from survey {} v{}", saved.getId(), user.name(), saved.getSurveyId(), saved.getSurveyVersion());
         return ResponseEntity.status(HttpStatus.CREATED).body(saved);
     }
@@ -107,5 +109,10 @@ public class CampaignController {
                 "url", c.getShareUrl(),
                 "open", c.isAcceptingResponses(),
                 "requireLogin", c.isRequireLogin());
+    }
+
+    @org.springframework.web.bind.annotation.ExceptionHandler(com.example.questionnaire.survey.SurveyValidationException.class)
+    public ResponseEntity<java.util.Map<String, Object>> invalidSurvey(com.example.questionnaire.survey.SurveyValidationException e) {
+        return ResponseEntity.badRequest().body(java.util.Map.of("message", e.getMessage(), "errors", e.problems()));
     }
 }

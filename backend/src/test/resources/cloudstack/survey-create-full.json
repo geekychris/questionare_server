@@ -1,0 +1,5 @@
+{"title":"Feedback","description":"Tell us","active":true,"requireLogin":true,"endDate":"2099-12-31T23:59:00",
+ "questions":[
+  {"text":"How was it?","type":"MULTIPLE_CHOICE","required":true,"orderIndex":1,"options":[{"text":"Good","orderIndex":1},{"text":"Bad","orderIndex":2}]},
+  {"text":"Anything else?","type":"TEXT","required":false,"orderIndex":2,"options":[]}],
+ "webhookUrl":"https://hooks.example.org/in","webhookEvents":["response.created","campaign.closed"]}

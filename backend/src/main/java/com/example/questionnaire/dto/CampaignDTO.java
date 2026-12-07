@@ -1,5 +1,9 @@
 package com.example.questionnaire.dto;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.annotation.JsonProperty;
+
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -30,6 +34,55 @@ public class CampaignDTO {
     private long responseCount;
     /** On a campaign whose survey has a newer published version. */
     private Integer newerVersionAvailable;
+    /** Legacy create only (no surveyId): the survey's intro text. Never written out. */
+    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
+    private String description;
+    /** Legacy create only: the questions of the survey to create; echoed back in the compat response. */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private List<LegacyQuestion> questions;
+
+    /** A question as the pre-SURVEY-2 API took it (the FaaS survey-create function sends these). */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public static class LegacyQuestion {
+        private Long id;
+        private String text;
+        private String type;
+        private Boolean required;
+        private Integer orderIndex;
+        private List<LegacyOption> options;
+        private String machineName;
+
+        public Long getId() { return id; }
+        public void setId(Long id) { this.id = id; }
+        public String getText() { return text; }
+        public void setText(String text) { this.text = text; }
+        public String getType() { return type; }
+        public void setType(String type) { this.type = type; }
+        public Boolean getRequired() { return required; }
+        public void setRequired(Boolean required) { this.required = required; }
+        public Integer getOrderIndex() { return orderIndex; }
+        public void setOrderIndex(Integer orderIndex) { this.orderIndex = orderIndex; }
+        public List<LegacyOption> getOptions() { return options; }
+        public void setOptions(List<LegacyOption> options) { this.options = options; }
+        public String getMachineName() { return machineName; }
+        public void setMachineName(String machineName) { this.machineName = machineName; }
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public static class LegacyOption {
+        private Long id;
+        private String text;
+        private Integer orderIndex;
+
+        public Long getId() { return id; }
+        public void setId(Long id) { this.id = id; }
+        public String getText() { return text; }
+        public void setText(String text) { this.text = text; }
+        public Integer getOrderIndex() { return orderIndex; }
+        public void setOrderIndex(Integer orderIndex) { this.orderIndex = orderIndex; }
+    }
 
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
@@ -37,6 +90,12 @@ public class CampaignDTO {
     public void setName(String name) { this.name = name; }
     /** Same as {@code name} (kept for mail and UI code). */
     public String getTitle() { return name; }
+    /** Legacy create: the old API called the campaign's name {@code title}. */
+    public void setTitle(String title) { if (name == null) { name = title; } }
+    public String getDescription() { return description; }
+    public void setDescription(String description) { this.description = description; }
+    public List<LegacyQuestion> getQuestions() { return questions; }
+    public void setQuestions(List<LegacyQuestion> questions) { this.questions = questions; }
     public Long getSurveyId() { return surveyId; }
     public void setSurveyId(Long surveyId) { this.surveyId = surveyId; }
     public String getSurveyKey() { return surveyKey; }

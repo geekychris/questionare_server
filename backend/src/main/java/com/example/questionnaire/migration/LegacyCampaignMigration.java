@@ -35,6 +35,8 @@ import java.util.UUID;
 public class LegacyCampaignMigration implements ApplicationRunner {
 
     public static final String MARKER = "survey-2-split-campaigns";
+    /** Repair for databases already migrated by the first build, which kept legacy MULTIPLE_CHOICE as multi-select. */
+    public static final String REPAIR_MARKER = "survey-2-legacy-single-choice";
     private static final Logger log = LoggerFactory.getLogger(LegacyCampaignMigration.class);
 
     private final JdbcTemplate jdbc;
@@ -58,13 +60,33 @@ public class LegacyCampaignMigration implements ApplicationRunner {
             return 0;
         }
         jdbc.execute("CREATE TABLE IF NOT EXISTS schema_migrations (id VARCHAR(100) PRIMARY KEY, applied_at TIMESTAMP)");
-        Integer done = jdbc.queryForObject("select count(*) from schema_migrations where id = ?", Integer.class, MARKER);
-        if (done != null && done > 0) {
-            return 0;
+        int converted = 0;
+        if (!marked(MARKER)) {
+            Integer n = tx.execute(status -> copy());
+            log.info("legacy migration phase 2: converted {} legacy campaign(s) to survey + published version + campaign", n);
+            converted = n == null ? 0 : n;
         }
-        Integer n = tx.execute(status -> copy());
-        log.info("legacy migration phase 2: converted {} legacy campaign(s) to survey + published version + campaign", n);
-        return n == null ? 0 : n;
+        if (!marked(REPAIR_MARKER)) {
+            tx.executeWithoutResult(status -> repairSingleChoice());
+        }
+        return converted;
+    }
+
+    private boolean marked(String id) {
+        Integer done = jdbc.queryForObject("select count(*) from schema_migrations where id = ?", Integer.class, id);
+        return done != null && done > 0;
+    }
+
+    /**
+     * The old app's MULTIPLE_CHOICE was single-select (its form sent CHOICE and refused repeated answers).
+     * Only legacy-origin questions (campaign_id in legacy_campaigns) are touched; builder-made ones have no campaign_id.
+     */
+    private void repairSingleChoice() {
+        int n = jdbc.update("update questions set type = 'SINGLE_CHOICE' where type = 'MULTIPLE_CHOICE' "
+                + "and campaign_id in (select id from legacy_campaigns)");
+        log.info("legacy migration repair: {} legacy MULTIPLE_CHOICE question(s) set to SINGLE_CHOICE", n);
+        jdbc.update("insert into schema_migrations (id, applied_at) select ?, ? where not exists (select 1 from schema_migrations where id = ?)",
+                REPAIR_MARKER, Timestamp.valueOf(LocalDateTime.now()), REPAIR_MARKER);
     }
 
     private boolean legacyTableExists() {
@@ -156,6 +178,10 @@ public class LegacyCampaignMigration implements ApplicationRunner {
     }
 
     static String mapType(String legacy, boolean hasOptions) {
+        if ("MULTIPLE_CHOICE".equals(legacy)) {
+            // the old MULTIPLE_CHOICE meant "pick one of several"; multi-select is a new builder type
+            return QuestionType.SINGLE_CHOICE.name();
+        }
         QuestionType t = QuestionType.parse(legacy);
         if (t != null) {
             return t.name();
