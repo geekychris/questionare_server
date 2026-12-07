@@ -85,6 +85,8 @@ app:
     dataschema: ${EVENTS_DATASCHEMA:urn:questionnaire:schema:survey-response:1}
     max-attempts: ${EVENTS_MAX_ATTEMPTS:12}
     retention-days: ${EVENTS_RETENTION_DAYS:14}
+    # Max wait for one Kafka send (request, delivery and metadata timeouts), so a dead broker cannot hold the events thread.
+    kafka-send-timeout-millis: ${EVENTS_KAFKA_SEND_TIMEOUT_MILLIS:3000}
   warehouse:
     # Trino JDBC URL, e.g. jdbc:trino://trino:8080; empty = the sink is off.
     url: ${WAREHOUSE_TRINO_URL:}

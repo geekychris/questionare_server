@@ -1,11 +1,11 @@
 package com.example.questionnaire.export;
 
-import org.apache.hadoop.conf.Configuration;
 import org.apache.parquet.example.data.Group;
 import org.apache.parquet.example.data.simple.SimpleGroupFactory;
 import org.apache.parquet.hadoop.ParquetWriter;
 import org.apache.parquet.hadoop.example.ExampleParquetWriter;
 import org.apache.parquet.hadoop.metadata.CompressionCodecName;
+import org.apache.parquet.conf.PlainParquetConfiguration;
 import org.apache.parquet.io.OutputFile;
 import org.apache.parquet.io.PositionOutputStream;
 import org.apache.parquet.schema.LogicalTypeAnnotation;
@@ -22,7 +22,7 @@ import java.util.Map;
 
 /**
  * Writes a flat Parquet file straight to an output stream through parquet-hadoop's {@link OutputFile} API
- * (the shaded Hadoop client only supplies {@code Configuration}; no Hadoop install, no temp file). Columns
+ * (configured with parquet's own {@code PlainParquetConfiguration}; no Hadoop runtime, no temp file). Columns
  * are optional (null = unanswered) except the submission id; rating and NPS answers are INT64, the rest
  * UTF8 (multiple choice as a JSON array). Uncompressed, so no native codec is needed.
  */
@@ -57,7 +57,7 @@ class ParquetDownloadWriter implements DownloadWriter {
         this.groups = new SimpleGroupFactory(schema);
         this.writer = ExampleParquetWriter.builder(new StreamOutputFile(stream))
                 .withType(schema)
-                .withConf(new Configuration(false))
+                .withConf(new PlainParquetConfiguration())
                 .withCompressionCodec(CompressionCodecName.UNCOMPRESSED)
                 .build();
     }

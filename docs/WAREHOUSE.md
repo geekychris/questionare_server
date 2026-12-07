@@ -78,7 +78,15 @@ so the warehouse cannot join them. The salt is `WAREHOUSE_PSEUDONYM_SALT` or `WA
 * Events and the sink **refuse to start with a blank salt** — a salt that changed per restart would silently break continuity.
 * **Do not rotate it.** Rotation gives every respondent a new pseudonym: old and new rows of the same person no longer match
   and `recipients` rows are re-created under new keys. If you must, truncate and rebuild the warehouse (below).
-* Pseudonyms in the warehouse are not the `r-<id>` used by the pull export (`/export`); the two do not join on purpose.
+
+### Pseudonyms: `p-...` in the warehouse, `r-<id>` in the CSV export
+
+* Every respondent in the warehouse and in events is a **per-campaign HMAC pseudonym** `p-...`, keyed by the salt above and
+  derived from the campaign and the respondent. The same person in two campaigns gets two unrelated `p-` ids.
+* The CSV/Parquet export (`/export`, downloads) labels respondents `r-<id>`. That id is an internal number; it never appears in the warehouse.
+* The two are **deliberately not joinable**: nothing in the warehouse lets you map a `p-` id back to an `r-<id>`, a person or an email,
+  and no query should try. Do not add a mapping table. If you need to reconcile an export with the warehouse, join on `campaign_id`
+  and the submission/response id, not on the respondent id.
 
 ## Warehouse tables
 
@@ -125,7 +133,7 @@ GROUP BY c.campaign_id, c.name ORDER BY c.campaign_id;
 -- NPS by segment (segment is a recipient attribute carried on the response)
 SELECT element_at(r.attributes, 'segment') AS segment, count(*) AS responses,
        round(100.0 * (count_if(a.value_number >= 9) - count_if(a.value_number <= 6)) / count(*), 1) AS nps
-FROM iceberg.surveys.responses r JOIN iceberg.surveys.answers a ON a.response_id = r.response_id AND a.question = 'nps'
+FROM iceberg.surveys.responses r JOIN iceberg.surveys.answers a ON a.response_id = r.response_id AND a.question_type = 'NPS'
 GROUP BY 1 ORDER BY 1;
 ```
 
@@ -142,6 +150,7 @@ Commit history of a table (Nessie/Iceberg): `SELECT * FROM iceberg.surveys."resp
 | `EVENTS_KAFKA_TOPIC` | `survey.responses` | topic |
 | `EVENTS_MAX_ATTEMPTS` | `12` | tries before a row is `FAILED` |
 | `EVENTS_DATASCHEMA` | `urn:questionnaire:schema:survey-response:1` | URI of the published contract, sent as `dataschema` and used as the schema's `$id` when published (production: the Data Steward URL) |
+| `EVENTS_KAFKA_SEND_TIMEOUT_MILLIS` | `3000` | longest one Kafka send may wait (request, delivery and metadata timeouts); a failed send keeps the row `PENDING` for the next try |
 | `EVENTS_RETENTION_DAYS` | `14` | how long `SENT` rows are kept (and never before the sink read them) |
 | `WAREHOUSE_PSEUDONYM_SALT` / `_FILE` | | **required** when events or the sink are on |
 | `WAREHOUSE_TRINO_URL` | | e.g. `jdbc:trino://trino:8080`; empty = sink off |
@@ -149,6 +158,8 @@ Commit history of a table (Nessie/Iceberg): `SELECT * FROM iceberg.surveys."resp
 | `WAREHOUSE_CATALOG`, `WAREHOUSE_SCHEMA` | `iceberg`, `surveys` | where the tables live |
 | `WAREHOUSE_POLL_MILLIS` | `30000` | sink interval |
 | `DATASTEWARD_URL`, `DATASTEWARD_TOKEN_FILE`, `DATASTEWARD_PROJECT` | `surveys` | publish the contract (below) |
+
+The event dispatcher and the warehouse sink each run on their own single-thread scheduler (`events-sched-*`, `warehouse-sched-*`); mail, webhooks and reminders stay on the default pool of 4. A hung Kafka or Trino therefore cannot delay campaign mail.
 
 Admin endpoints (role admin; `/api/admin/**`): `GET /api/admin/events/status`, `POST /api/admin/events/backfill`,
 `POST /api/admin/events/requeue`, `GET /api/admin/contract`, `POST /api/admin/contract/publish`. API tokens are creator-level and cannot call them.

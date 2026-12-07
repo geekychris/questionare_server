@@ -61,4 +61,28 @@ class KafkaCloudEventPublisherTest {
         assertThat(cfg.get(ProducerConfig.ACKS_CONFIG)).isEqualTo("all");
         assertThat(cfg.get(ProducerConfig.ENABLE_IDEMPOTENCE_CONFIG)).isEqualTo("true");
     }
+
+    @Test
+    void theTimeoutsAreAllTheGivenValue() {
+        var cfg = KafkaCloudEventPublisher.producerConfig("kafka:9092", 3000);
+        assertThat(cfg.get(ProducerConfig.REQUEST_TIMEOUT_MS_CONFIG)).isEqualTo("3000");
+        assertThat(cfg.get(ProducerConfig.DELIVERY_TIMEOUT_MS_CONFIG)).isEqualTo("3000");
+        assertThat(cfg.get(ProducerConfig.MAX_BLOCK_MS_CONFIG)).isEqualTo("3000");
+    }
+
+    @Test
+    void theSendWaitDefaultsToThreeSeconds() {
+        assertThat(new EventProperties().getKafkaSendTimeoutMillis()).isEqualTo(3000);
+    }
+
+    @Test
+    void anUnreachableBrokerFailsWithinAFewSeconds() {
+        EventProperties props = new EventProperties();
+        props.setKafkaBootstrap("127.0.0.1:1");
+        props.setKafkaSendTimeoutMillis(1500);
+        var publisher = KafkaCloudEventPublisher.create(props, new ObjectMapper());
+        long start = System.nanoTime();
+        assertThatThrownBy(() -> publisher.publish(row())).isInstanceOf(Exception.class);
+        assertThat((System.nanoTime() - start) / 1_000_000).isLessThan(5000);
+    }
 }

@@ -5,13 +5,10 @@ import com.example.questionnaire.warehouse.WarehouseTables;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import org.apache.hadoop.conf.Configuration;
-import org.apache.hadoop.fs.Path;
 import org.apache.parquet.example.data.Group;
 import org.apache.parquet.hadoop.ParquetFileReader;
-import org.apache.parquet.hadoop.ParquetReader;
-import org.apache.parquet.hadoop.example.GroupReadSupport;
-import org.apache.parquet.hadoop.util.HadoopInputFile;
+import org.apache.parquet.ParquetReadOptions;
+import org.apache.parquet.io.LocalInputFile;
 import org.apache.parquet.schema.MessageType;
 import org.apache.parquet.schema.PrimitiveType.PrimitiveTypeName;
 import org.junit.jupiter.api.Test;
@@ -39,15 +36,18 @@ class ParquetDownloadTest extends DownloadTestSupport {
         java.nio.file.Path tmp = Files.createTempFile("download", ".parquet");
         try {
             Files.write(tmp, bytes);
-            Path p = new Path(tmp.toUri());
+            LocalInputFile in = new LocalInputFile(tmp);
             MessageType schema;
-            try (ParquetFileReader r = ParquetFileReader.open(HadoopInputFile.fromPath(p, new Configuration(false)))) {
-                schema = r.getFooter().getFileMetaData().getSchema();
-            }
             List<Group> rows = new ArrayList<>();
-            try (ParquetReader<Group> reader = ParquetReader.builder(new GroupReadSupport(), p).withConf(new Configuration(false)).build()) {
-                for (Group g = reader.read(); g != null; g = reader.read()) {
-                    rows.add(g);
+            try (ParquetFileReader r = ParquetFileReader.open(in, ParquetReadOptions.builder(new org.apache.parquet.conf.PlainParquetConfiguration()).build())) {
+                schema = r.getFooter().getFileMetaData().getSchema();
+                org.apache.parquet.io.MessageColumnIO io = new org.apache.parquet.io.ColumnIOFactory().getColumnIO(schema);
+                org.apache.parquet.column.page.PageReadStore pages;
+                while ((pages = r.readNextRowGroup()) != null) {
+                    org.apache.parquet.io.RecordReader<Group> rr = io.getRecordReader(pages, new org.apache.parquet.example.data.simple.convert.GroupRecordConverter(schema));
+                    for (long i = 0; i < pages.getRowCount(); i++) {
+                        rows.add(rr.read());
+                    }
                 }
             }
             return new Parquet(schema, rows);

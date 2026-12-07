@@ -35,7 +35,7 @@ at a time, so memory stays flat. The *Results* page of a campaign has *Download 
 * `parquet`, `long`: the warehouse's `answers` columns (`response_id, campaign_id, survey_id, survey_version, question, question_type,
   value, value_number (double), value_choice`).
 
-The respondent in a download is the same `r-<id>` as in `/export`, not the warehouse pseudonym.
+The respondent in a download is the same `r-<id>` as in `/export`, not the warehouse pseudonym. Warehouse pseudonyms are per-campaign HMAC `p-...` ids and deliberately do not join with `r-<id>` (see [WAREHOUSE.md](WAREHOUSE.md#pseudonyms-p--in-the-warehouse-r-id-in-the-csv-export)).
 
 **Preferred feed for a warehouse:** the event + sink path in [WAREHOUSE.md](WAREHOUSE.md) (incremental, idempotent, no polling by the
 consumer). The pull loop below stays for people without the bus.

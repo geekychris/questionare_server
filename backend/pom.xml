@@ -30,6 +30,8 @@
         <trino.version>455</trino.version>
         <parquet.version>1.15.2</parquet.version>
         <hadoop.version>3.4.1</hadoop.version>
+        <snappy.version>1.1.10.9</snappy.version>
+        <aircompressor.version>2.0.3</aircompressor.version>
     </properties>
     
     <dependencies>
@@ -118,7 +120,7 @@
         </dependency>
 
         <!-- SURVEY-4: warehouse sink talks to Trino (Iceberg/Nessie) over JDBC; events may go to Kafka;
-             Parquet downloads use parquet-hadoop (the shaded hadoop client only supplies Configuration). -->
+             Parquet downloads use parquet-hadoop with its own PlainParquetConfiguration (no Hadoop client; SURVEY-11). -->
         <dependency>
             <groupId>io.trino</groupId>
             <artifactId>trino-jdbc</artifactId>
@@ -134,21 +136,27 @@
             <artifactId>parquet-hadoop</artifactId>
             <version>${parquet.version}</version>
         </dependency>
+        <!-- API-only Hadoop jar: parquet-hadoop's classes reference org.apache.hadoop types. The shaded
+             hadoop-client-runtime (Avro, Jetty, Jackson, ...) is deliberately NOT included. -->
         <dependency>
             <groupId>org.apache.hadoop</groupId>
             <artifactId>hadoop-client-api</artifactId>
             <version>${hadoop.version}</version>
         </dependency>
-        <dependency>
-            <groupId>org.apache.hadoop</groupId>
-            <artifactId>hadoop-client-runtime</artifactId>
-            <version>${hadoop.version}</version>
-            <scope>runtime</scope>
-        </dependency>
     </dependencies>
     
     <dependencyManagement>
         <dependencies>
+            <dependency>
+                <groupId>org.xerial.snappy</groupId>
+                <artifactId>snappy-java</artifactId>
+                <version>${snappy.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.airlift</groupId>
+                <artifactId>aircompressor</artifactId>
+                <version>${aircompressor.version}</version>
+            </dependency>
             <dependency>
                 <groupId>com.vaadin</groupId>
                 <artifactId>vaadin-bom</artifactId>
