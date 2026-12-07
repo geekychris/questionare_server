@@ -54,6 +54,25 @@ spec:
                 secretKeyRef:
                   name: questionnaire-oidc
                   key: client-secret
+            # Response events and the warehouse sink (docs/WAREHOUSE.md). All off unless set; secrets are mounted as files.
+            # - name: EVENTS_ENABLED
+            #   value: "true"
+            # - name: EVENTS_URL                       # cloud-stack's CloudEvents ingress (structured mode) ...
+            #   value: https://events.example.com/ingest
+            # - name: EVENTS_TOKEN_FILE
+            #   value: /var/run/questionnaire/events/token
+            # - name: EVENTS_KAFKA_BOOTSTRAP           # ... or Kafka directly
+            #   value: kafka:9092
+            # - name: EVENTS_DATASCHEMA                # where the data contract is published (CloudEvents dataschema)
+            #   value: https://data-steward.example.com/schemas/surveys/survey-response/1
+            # - name: WAREHOUSE_PSEUDONYM_SALT_FILE    # required when events or the sink are on; never change it
+            #   value: /var/run/questionnaire/pseudonym/salt
+            # - name: WAREHOUSE_TRINO_URL
+            #   value: jdbc:trino://trino:8080
+            # - name: DATASTEWARD_URL
+            #   value: https://data-steward.hitorro.com
+            # - name: DATASTEWARD_TOKEN_FILE
+            #   value: /var/run/questionnaire/steward/token
           readinessProbe:
             httpGet:
               path: /actuator/health/readiness

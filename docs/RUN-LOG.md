@@ -79,3 +79,68 @@ and list views, the results view and the Send & track dialog against the real be
 **skipped here and has not been run by me**; `H2MySqlModeCampaignFlowTest` (MySQL dialect, schema upgrade with rows)
 ran. `.github/workflows/ci.yml` runs the MySQL test on every pull request. Cloud-stack warehouse and LabelHive wire
 formats remain assumed (docs/EXPORT.md).
+
+# SURVEY-4 run notes (responses into the warehouse)
+
+What was run in the agent sandbox (no Docker, no browser):
+- `mvn test`: 323 run, 0 failures, 2 skipped (both need Docker: `MySqlCampaignFlowTest`, the new `MySqlOutboxTest`). `npm test`: 72 passed.
+- Parquet spike: parquet-hadoop 1.15.2 with the shaded `hadoop-client-api/-runtime` 3.4.1 writes through the `OutputFile` API straight to the response stream with no Hadoop install; `ParquetDownloadTest` reads the bytes back with the Parquet reader.
+- `ResponseSinkIdempotencyTest`, `WarehouseSchemaEvolutionTest`, `DimensionSyncTest` run the sink against an in-memory warehouse; `TrinoLakeWriterTest` checks the SQL text.
+
+**Not run here:** `TrinoWarehouseIT` (needs `scripts/warehouse-stack.sh up wait`; skips without Trino), the stack's image tags and Trino/Nessie catalog properties, `seed.sh`, and the SQL against a real Trino. CI job `warehouse` runs the IT.
+
+
+## SURVEY-4 rework (review 0): what could and could not be run
+
+**No Docker in the agent sandbox** (`docker: command not found`), so the Nessie + MinIO + Trino stack, `TrinoWarehouseIT`,
+`seed.sh` and the generated Trino SQL were **not executed here**. The CI job `warehouse` (`.github/workflows/ci.yml`) runs
+`scripts/warehouse-stack.sh up wait` and `mvn -Pwarehouse-it verify`; **its result is a merge precondition** for the person
+approving the PR. Changes made without being able to run them: `iceberg.nessie-catalog.client-api-version=V2` added to the
+catalog (Trino 455 defaults to V1 while the URI is `/api/v2`), and the empty-map literal rewritten as
+`MAP(CAST(ARRAY[] AS array(varchar)), CAST(ARRAY[] AS array(varchar)))` (the `CAST(map() ...)` form relied on an unknown-typed map).
+
+**No browser screenshots:** a headless Chromium is cached but needs system libraries (`libglib-2.0`, `libnss3`, ...) that cannot be
+installed here (no root; `apt-get download` finds no package lists). So there is no PNG of the ResultsView buttons; instead the real app
+(jar, `dev` profile, `EVENTS_ENABLED=true`) was driven with `scripts/demo-download-run.sh`, output below. `AuthorViewsSmokeTest`
+asserts the two buttons exist and point at `/api/campaigns/{id}/download`.
+Submission 3 got a 400 in this run (a respondent-side check on that request; the script does not retry); the other four were stored,
+and the CSV rows and outbox counts agree (4 rows, 4 UNPUBLISHED events, since no bus is configured).
+
+```
+login: 302
+survey 4
+publish: 200
+campaign 4, link http://localhost:8099/r/g3jZquAxDkbhZYkrsZEgpg
+submit 1: 201
+submit 2: 201
+submit 3: 400
+submit 4: 201
+submit 5: 201
+HTTP/1.1 200 
+Content-Disposition: attachment; filename="campaign-4-wide.csv"
+X-Content-Type-Options: nosniff
+Content-Type: text/csv;charset=UTF-8
+HTTP/1.1 200 
+Content-Disposition: attachment; filename="campaign-4-wide.parquet"
+X-Content-Type-Options: nosniff
+Content-Type: application/vnd.apache.parquet;charset=UTF-8
+HTTP/1.1 400 
+--- csv
+submission_id,campaign_id,survey_id,survey_version,submitted_at,respondent,how_would_you_rate_the_event_overall,would_you_attend_again,what_put_you_off,what_did_you_enjoy_most,how_did_you_hear_about_the_event,how_did_you_hear_about_the_event_other,when_would_suit_you_for_the_next_one,anything_else_you_would_like_to_tell_us
+57721751-8cb3-4348-a514-340ca9b42d13,4,4,1,2026-12-07T19:39:00.169057Z,,3,yes,,"[""talks"",""networking""]",colleague,,2026-02-15,"'=Answer 1, with a comma"
+01a4008e-4c70-4aff-8a7e-6931bf95b47c,4,4,1,2026-12-07T19:39:03.541511Z,,4,yes,,"[""talks""]",social_media,,2026-03-15,"'=Answer 2, with a comma"
+bdaa50ce-16c6-450c-967c-e48311eae99e,4,4,1,2026-12-07T19:39:10.184757Z,,2,yes,,"[""talks""]",email,,2026-05-15,"'=Answer 4, with a comma"
+2cd05092-07a6-4cf0-a218-93bd50659d44,4,4,1,2026-12-07T19:39:13.515956Z,,3,yes,,"[""talks"",""networking""]",colleague,,2026-06-15,"'=Answer 5, with a comma"
+--- parquet
+-rw-r--r-- 1 dev dev 4247 Dec  7 19:39 /tmp/dl/campaign-4.parquet
+PAR1
+PAR1
+--- outbox
+{"pending":0,"sent":0,"failed":0,"unpublished":4,"oldestPendingSeconds":null,"enabled":true,"busConfigured":false,"buildFailures":0}```
+
+Parquet content is verified by `ParquetDownloadTest` (reads the bytes back with the Parquet reader); here only the `PAR1` magic at both ends was checked.
+
+Other fixes from the review: `OutboxService.record` now guards only event building (a persistence error is no longer swallowed inside the
+respondent's transaction); the retention purge also covers UNPUBLISHED rows in warehouse-only mode (once the sink checkpoint has passed
+them); backfill pages by a submission-id cursor; an unreadable `WAREHOUSE_PSEUDONYM_SALT_FILE` is named in the startup error; new tests
+`ResponseEventFactoryTest`, `WarehouseSchedulerTest`, `TrinoClientTest`. `mvn test`: 334 run, 0 failures, 2 skipped (Docker).

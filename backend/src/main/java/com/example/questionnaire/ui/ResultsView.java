@@ -5,7 +5,9 @@ import com.example.questionnaire.security.CurrentUser;
 import com.example.questionnaire.service.CampaignService;
 import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.button.Button;
+import com.vaadin.flow.component.html.Anchor;
 import com.vaadin.flow.component.html.Div;
+import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.html.H2;
 import com.vaadin.flow.component.html.H4;
 import com.vaadin.flow.component.html.ListItem;
@@ -35,6 +37,14 @@ public class ResultsView extends VerticalLayout implements HasUrlParameter<Long>
         setMaxWidth("60rem");
     }
 
+    private static Anchor download(Long id, String format, String label) {
+        Anchor a = new Anchor("/api/campaigns/" + id + "/download?format=" + format + "&shape=wide", label);
+        a.getElement().setAttribute("download", true);
+        a.getElement().getThemeList().add("button");
+        a.setId("download-" + format);
+        return a;
+    }
+
     @Override
     public void setParameter(BeforeEvent event, Long id) {
         removeAll();
@@ -46,6 +56,10 @@ public class ResultsView extends VerticalLayout implements HasUrlParameter<Long>
         }
         add(new Button("← Campaigns", e -> UI.getCurrent().navigate(CampaignsView.class)));
         add(new H2(r.getTitle()), new Paragraph(r.getSubmissions() + " submission(s). Export: /api/campaigns/" + r.getCampaignId() + "/export"));
+        // The whole campaign as one file (SURVEY-4): the same owner-or-admin check as the feed, served as an attachment.
+        HorizontalLayout downloads = new HorizontalLayout(download(id, "csv", "Download CSV"), download(id, "parquet", "Download Parquet"));
+        downloads.setId("downloads");
+        add(downloads);
         var tracking = recipients.tracking(id, CurrentUser.current());
         if (tracking.total() > 0) {
             add(new Paragraph("Sent to " + tracking.total() + " people: " + tracking.invited() + " invited, " + tracking.started()

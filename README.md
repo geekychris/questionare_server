@@ -143,6 +143,9 @@ GET    /api/campaigns/{id}/share             {token, url, open, requireLogin}
 POST   /api/campaigns/{id}/share/rotate|close|open
 GET    /api/campaigns/{id}/results           per machine name: counts per option, averages, free text
 GET    /api/campaigns/{id}/export            format=csv|jsonl|labelhive, shape=wide|long, after=, limit=, field=  (docs/EXPORT.md)
+GET    /api/campaigns/{id}/download          format=csv|parquet, shape=wide|long: the whole campaign as one file (docs/EXPORT.md)
+GET    /api/admin/events/status              admin: outbox counts (POST .../backfill, .../requeue; docs/WAREHOUSE.md)
+GET    /api/admin/contract                   admin: the response data contract (POST .../publish sends it to Data Steward)
 GET    /api/mail/status                      {enabled} (public: only says whether mail is configured)
 POST   /api/campaigns/{id}/invites           {to?: [addresses] or "a@x, b@y", listIds?: [ids], note?} -> {results:[{to, sent, error}], sent, notSent}; with no addresses the campaign's recipient list
 GET    /api/recipient-lists                  [{id, name, ownerName, size, updatedAt}]  admin: all; creator: own
@@ -293,6 +296,21 @@ replays matter.
 The allowlist is the guard against a creator pointing the server at internal addresses: only the
 URL's host name is checked, not what it resolves to, so list names you control (or IPs).
 
+## Responses into the warehouse
+
+Each response can be published as a CloudEvent (`survey.response.submitted`, through an outbox so nothing is lost while the bus is
+down) and loaded into Iceberg tables that Trino queries (`surveys`, `questions`, `campaigns`, `recipients`, `responses`,
+`answers`), with a published data contract and a CSV/Parquet download per campaign. All of it is off unless configured:
+
+| variable | meaning |
+|---|---|
+| `EVENTS_ENABLED`, `EVENTS_URL`, `EVENTS_TOKEN_FILE`, `EVENTS_KAFKA_BOOTSTRAP`, `EVENTS_KAFKA_TOPIC`, `EVENTS_MAX_ATTEMPTS`, `EVENTS_RETENTION_DAYS`, `EVENTS_DATASCHEMA` | response events and where they go |
+| `WAREHOUSE_PSEUDONYM_SALT` / `WAREHOUSE_PSEUDONYM_SALT_FILE` | **required** with events or the sink; never change it |
+| `WAREHOUSE_TRINO_URL`, `WAREHOUSE_TRINO_USER`, `WAREHOUSE_TRINO_PASSWORD_FILE`, `WAREHOUSE_CATALOG`, `WAREHOUSE_SCHEMA`, `WAREHOUSE_POLL_MILLIS` | the sink (empty URL = off) |
+| `DATASTEWARD_URL`, `DATASTEWARD_TOKEN_FILE`, `DATASTEWARD_PROJECT` | publishing the data contract (optional) |
+
+Details, the event, the tables, example queries and a local Nessie + MinIO + Trino stack: [docs/WAREHOUSE.md](docs/WAREHOUSE.md).
+
 ## Local development
 
 Without MySQL or an OIDC provider, use the `dev` profile (H2 in memory). With
@@ -318,6 +336,7 @@ docker compose: copy `.env.example` to `.env` (gitignored), fill it in, then
 cd backend
 ./mvnw test                                  # H2, a stub discovery endpoint (no external network)
 cd src/main/web && npm ci && npm test        # vitest: builder state and UI, show-if, respondent renderer
+./mvnw -Pwarehouse-it -Dtest=TrinoWarehouseIT verify               # + the Trino integration test; needs scripts/warehouse-stack.sh up wait
 ./mvnw -Pproduction -DskipTests package      # jar with the Vaadin production bundle (fetches Node)
 ```
 

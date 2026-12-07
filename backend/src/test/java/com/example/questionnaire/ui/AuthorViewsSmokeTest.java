@@ -92,6 +92,12 @@ class AuthorViewsSmokeTest extends CampaignFlowBase {
 
         ResultsView results = new ResultsView(campaigns, recipients);
         assertThat(results).isNotNull();
+        results.setParameter(null, c);
+        var anchors = results.getChildren().flatMap(Component::getChildren).filter(com.vaadin.flow.component.html.Anchor.class::isInstance)
+                .map(a -> (com.vaadin.flow.component.html.Anchor) a).toList();
+        assertThat(anchors).extracting(a -> a.getText()).containsExactly("Download CSV", "Download Parquet");
+        assertThat(anchors).extracting(a -> a.getHref())
+                .containsExactly("/api/campaigns/" + c + "/download?format=csv&shape=wide", "/api/campaigns/" + c + "/download?format=parquet&shape=wide");
     }
 
     @Test
