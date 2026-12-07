@@ -110,10 +110,12 @@ public class SecurityConfig extends VaadinWebSecurity {
                 .requestMatchers(antMatcher(HttpMethod.POST, "/api/me/password")).authenticated()
                 .requestMatchers(antMatcher("/api/local-accounts/**"), antMatcher("/api/local-accounts")).hasRole("ADMIN")
                 .requestMatchers(antMatcher(HttpMethod.DELETE, "/api/campaigns/*")).hasRole("ADMIN")
+                // The survey builder page and its modules: signed-in admins and creators only.
+                .requestMatchers(antMatcher("/builder"), antMatcher("/builder/**")).hasAnyRole("ADMIN", "CREATOR")
                 .requestMatchers(antMatcher("/api/responses/**")).hasRole("ADMIN")
                 .requestMatchers(antMatcher("/api/**")).hasAnyRole("ADMIN", "CREATOR")
                 // Admin UI routes (Vaadin views also carry @RolesAllowed).
-                .requestMatchers(antMatcher("/"), antMatcher("/campaigns/**")).hasAnyRole("ADMIN", "CREATOR"));
+                .requestMatchers(antMatcher("/"), antMatcher("/campaigns/**"), antMatcher("/surveys/**")).hasAnyRole("ADMIN", "CREATOR"));
 
         // API calls get 401; every other unauthenticated request goes to the login (explicitly, so
         // it does not depend on the client's Accept header).

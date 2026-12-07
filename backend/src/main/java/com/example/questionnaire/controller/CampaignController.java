@@ -2,21 +2,28 @@ package com.example.questionnaire.controller;
 
 import com.example.questionnaire.dto.CampaignDTO;
 import com.example.questionnaire.dto.CampaignResultsDTO;
-import com.example.questionnaire.dto.QuestionDTO;
 import com.example.questionnaire.security.CurrentUser;
 import com.example.questionnaire.service.CampaignService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 import java.util.Map;
 
 /**
- * Campaign management API (roles admin/creator; see SecurityConfig). Every state-changing call
- * needs the CSRF token from {@code GET /api/csrf} in the {@code X-CSRF-TOKEN} header.
+ * Campaign API (roles admin/creator; see SecurityConfig): a published survey version sent to people.
+ * Every state-changing call needs the CSRF token from {@code GET /api/csrf} in {@code X-CSRF-TOKEN}.
  */
 @RestController
 @RequestMapping("/api/campaigns")
@@ -40,22 +47,16 @@ public class CampaignController {
     }
 
     @PostMapping
-    public CampaignDTO createCampaign(@RequestBody CampaignDTO campaignDTO, Authentication auth) {
+    public ResponseEntity<CampaignDTO> createCampaign(@RequestBody CampaignDTO dto, Authentication auth) {
         CurrentUser user = CurrentUser.from(auth);
-        CampaignDTO saved = campaignService.createCampaign(campaignDTO, user);
-        log.info("campaign {} created by {} ({} questions)", saved.getId(), user.name(), saved.getQuestions().size());
-        return saved;
+        CampaignDTO saved = campaignService.createCampaign(dto, user);
+        log.info("campaign {} created by {} from survey {} v{}", saved.getId(), user.name(), saved.getSurveyId(), saved.getSurveyVersion());
+        return ResponseEntity.status(HttpStatus.CREATED).body(saved);
     }
 
     @PutMapping("/{id}")
-    public CampaignDTO updateCampaign(@PathVariable Long id, @RequestBody CampaignDTO campaignDTO, Authentication auth) {
-        return campaignService.updateCampaign(id, campaignDTO, CurrentUser.from(auth));
-    }
-
-    /** Replaces all questions (409 once there are responses). */
-    @PutMapping("/{id}/questions")
-    public CampaignDTO replaceQuestions(@PathVariable Long id, @RequestBody List<QuestionDTO> questions, Authentication auth) {
-        return campaignService.replaceQuestions(id, questions, CurrentUser.from(auth));
+    public CampaignDTO updateCampaign(@PathVariable Long id, @RequestBody CampaignDTO dto, Authentication auth) {
+        return campaignService.updateCampaign(id, dto, CurrentUser.from(auth));
     }
 
     @DeleteMapping("/{id}")
@@ -64,6 +65,12 @@ public class CampaignController {
         campaignService.deleteCampaign(id, user);
         log.info("campaign {} deleted by {}", id, user.name());
         return ResponseEntity.noContent().build();
+    }
+
+    /** Moves the campaign to the survey's latest published version (or {@code {"version": n}}). */
+    @PostMapping("/{id}/upgrade")
+    public CampaignDTO upgrade(@PathVariable Long id, @RequestBody(required = false) Map<String, Integer> body, Authentication auth) {
+        return campaignService.upgrade(id, body == null ? null : body.get("version"), CurrentUser.from(auth));
     }
 
     /** The respondent link: {@code {token, url, open, requireLogin}}. */

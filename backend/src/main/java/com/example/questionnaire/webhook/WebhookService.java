@@ -1,5 +1,6 @@
 package com.example.questionnaire.webhook;
 
+import com.example.questionnaire.export.SubmissionAnswers;
 import com.example.questionnaire.model.Campaign;
 import com.example.questionnaire.model.Question;
 import com.example.questionnaire.model.UserResponse;
@@ -175,12 +176,12 @@ public class WebhookService {
      * what this throws: a respondent must never see a webhook problem ({@link #safely}).
      */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public void responseRecorded(Long campaignId, String respondentId, Map<String, Object> respondent) {
+    public void responseRecorded(Long campaignId, String submissionId, Map<String, Object> respondent) {
         Campaign c = campaigns.findById(campaignId).orElse(null);
         if (c == null || !subscribed(c, RESPONSE_CREATED)) {
             return;
         }
-        List<UserResponse> rows = new ArrayList<>(responses.findByUserIdAndQuestion_Campaign_Id(respondentId, campaignId));
+        List<UserResponse> rows = new ArrayList<>(responses.findBySubmissionId(submissionId));
         if (rows.isEmpty()) {
             return;
         }
@@ -191,20 +192,35 @@ public class WebhookService {
             Map<String, Object> a = new LinkedHashMap<>();
             a.put("questionId", q.getId());
             a.put("question", q.getText());
-            boolean text = r.getSelectedOption() == null;
-            a.put("type", text ? "text" : "choice");
-            a.put("value", text ? r.getTextResponse() : r.getSelectedOption().getText());
-            if (!text) {
+            boolean choice = r.getSelectedOption() != null;
+            boolean number = r.getNumericResponse() != null;
+            a.put("type", choice ? "choice" : number ? "number" : "text");
+            Object value = choice ? r.getSelectedOption().getText()
+                    : number ? (Object) r.getNumericResponse().longValue() : r.getTextResponse();
+            a.put("value", value);
+            if (choice) {
                 a.put("optionId", r.getSelectedOption().getId());
+                a.put("optionValue", r.getSelectedOption().getValueCode());
+                if (r.getTextResponse() != null) {
+                    a.put("otherText", r.getTextResponse());
+                }
             }
+            a.put("qid", q.getQid());
+            a.put("machineName", q.getMachineName());
+            a.put("questionType", q.getType());
             answers.add(a);
         }
         Map<String, Object> response = new LinkedHashMap<>();
         response.put("id", rows.get(0).getId());
+        response.put("submissionId", submissionId);
         response.put("submittedAt", rows.get(0).getSubmissionDate().atZone(ZoneId.systemDefault()).toOffsetDateTime().toString());
         response.put("respondent", c.isRequireLogin() ? respondent : null);
         response.put("answers", answers);
-        queue(c, RESPONSE_CREATED, Map.of("response", response));
+        response.put("answersByName", SubmissionAnswers.byName(rows));
+        Map<String, Object> extra = new LinkedHashMap<>();
+        extra.put("response", response);
+        extra.put("answersByName", response.get("answersByName"));
+        queue(c, RESPONSE_CREATED, extra);
     }
 
     /** After a close commits (API, UI or an edit), queues campaign.closed if subscribed. */
@@ -278,11 +294,17 @@ public class WebhookService {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("event", event);
         body.put("deliveryId", d.getId());
+        body.put("schemaVersion", 2);
         Map<String, Object> campaign = new LinkedHashMap<>();
         campaign.put("id", c.getId());
         campaign.put("title", c.getTitle());
         campaign.put("link", campaignService.shareUrl(c.getShareToken()));
         body.put("campaign", campaign);
+        Map<String, Object> survey = new LinkedHashMap<>();
+        survey.put("id", c.getSurveyVersion().getSurvey().getId());
+        survey.put("key", c.getSurveyVersion().getSurvey().getKey());
+        survey.put("version", c.getSurveyVersion().getVersionNo());
+        body.put("survey", survey);
         body.putAll(extra);
         try {
             d.setPayload(json.writeValueAsString(body));

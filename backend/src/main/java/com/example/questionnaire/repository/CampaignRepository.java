@@ -14,4 +14,10 @@ public interface CampaignRepository extends JpaRepository<Campaign, Long> {
     List<Campaign> findAllByOrderByIdDesc();
 
     List<Campaign> findByShareTokenIsNull();
+
+    List<Campaign> findBySurveyVersion_Survey_Id(Long surveyId);
+
+    boolean existsBySurveyVersion_Id(Long surveyVersionId);
+
+    boolean existsBySurveyVersion_Survey_Id(Long surveyId);
 }

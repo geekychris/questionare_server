@@ -43,9 +43,12 @@ public class ResultsView extends VerticalLayout implements HasUrlParameter<Long>
             throw new NotFoundException("Campaign not found");
         }
         add(new Button("← Campaigns", e -> UI.getCurrent().navigate(CampaignsView.class)));
-        add(new H2(r.getTitle()), new Paragraph(r.getSubmissions() + " submission(s)"));
+        add(new H2(r.getTitle()), new Paragraph(r.getSubmissions() + " submission(s). Export: /api/campaigns/" + r.getCampaignId() + "/export"));
         for (CampaignResultsDTO.QuestionResult q : r.getQuestions()) {
-            Div box = new Div(new H4(q.getText()));
+            Div box = new Div(new H4(q.getText() + (q.getMachineName() == null ? "" : "  [" + q.getMachineName() + "]")));
+            if (q.getAverage() != null) {
+                box.add(new Paragraph("Average: " + String.format("%.2f", q.getAverage())));
+            }
             if (!q.getOptions().isEmpty()) {
                 long total = q.getOptions().stream().mapToLong(CampaignResultsDTO.OptionCount::getCount).sum();
                 UnorderedList ul = new UnorderedList();

@@ -48,7 +48,7 @@ public class RespondentController {
 
     static final int MAX_BODY = 64 * 1024;
     static final String DONE_COOKIE = "qr_done";
-    private static final Set<String> ASSETS = Set.of("respond.js", "respond.css");
+    private static final Set<String> ASSETS = Set.of("respond.js", "respond.css", "render.js", "showif.js");
     private static final String CSP = "default-src 'none'; script-src 'self'; style-src 'self'; "
             + "connect-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'";
 
@@ -71,15 +71,16 @@ public class RespondentController {
             return html(HttpStatus.valueOf(e.getStatusCode().value()), errorPage(e));
         }
         requireLoginIfNeeded(c, auth);
+        String title = service.form(token).title();
         String body = "<!doctype html><html lang=en><head><meta charset=utf-8>"
                 + "<meta name=viewport content=\"width=device-width, initial-scale=1\">"
                 + "<meta name=referrer content=no-referrer>"
-                + "<title>" + HtmlUtils.htmlEscape(c.getTitle()) + "</title>"
+                + "<title>" + HtmlUtils.htmlEscape(title) + "</title>"
                 + "<link rel=stylesheet href=\"/r/assets/respond.css\"></head><body>"
                 + "<main id=app data-token=\"" + HtmlUtils.htmlEscape(token) + "\">"
-                + "<h1>" + HtmlUtils.htmlEscape(c.getTitle()) + "</h1><p>Loading…</p></main>"
+                + "<h1>" + HtmlUtils.htmlEscape(title) + "</h1><p>Loading…</p></main>"
                 + "<noscript>This survey needs JavaScript.</noscript>"
-                + "<script src=\"/r/assets/respond.js\"></script></body></html>";
+                + "<script type=module src=\"/r/assets/respond.js\"></script></body></html>";
         return html(HttpStatus.OK, body);
     }
 
@@ -139,12 +140,12 @@ public class RespondentController {
             }
             respondentId = "anon:" + UUID.randomUUID();
         }
-        service.submit(token, submission, respondentId);
+        RespondentService.Stored stored = service.submit(token, submission, respondentId);
         // Committed: queue the campaign's webhook (if any). Sending happens on another thread, and
         // a failure here is logged, never shown to the respondent.
         Map<String, Object> respondent = c.isRequireLogin() ? respondentInfo(auth) : null;
         WebhookService.safely("response for campaign " + c.getId(),
-                () -> webhooks.responseRecorded(c.getId(), respondentId, respondent));
+                () -> webhooks.responseRecorded(c.getId(), stored.submissionId(), respondent));
         if (!c.isRequireLogin()) {
             Cookie done = new Cookie(DONE_COOKIE, "1");
             done.setPath("/r/" + token);

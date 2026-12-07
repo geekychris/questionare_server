@@ -1,0 +1,20 @@
+{
+  "title": "Event feedback",
+  "intro": "Thanks for joining us! A minute of your time helps us make the next event better.",
+  "sections": [
+    {"title": "Your experience", "questions": [
+      {"qid": "overall", "type": "RATING", "text": "How would you rate the event overall?", "required": true, "config": {"max": 5}},
+      {"qid": "attend_again", "type": "YES_NO", "text": "Would you attend again?", "required": true},
+      {"qid": "why_not", "type": "LONG_TEXT", "text": "What put you off?", "required": false,
+       "showIf": {"qid": "attend_again", "op": "eq", "value": "no"}},
+      {"qid": "highlights", "type": "MULTIPLE_CHOICE", "text": "What did you enjoy most?", "required": false,
+       "options": [{"text": "Talks"}, {"text": "Networking"}, {"text": "Food and drink"}, {"text": "Venue"}]}
+    ]},
+    {"title": "A little more", "questions": [
+      {"qid": "found_out", "type": "OTHER", "text": "How did you hear about the event?", "required": false,
+       "options": [{"text": "Email"}, {"text": "Colleague"}, {"text": "Social media"}, {"text": "Other (please specify)", "allowOther": true}]},
+      {"qid": "next_date", "type": "DATE", "text": "When would suit you for the next one?", "required": false},
+      {"qid": "comments", "type": "LONG_TEXT", "text": "Anything else you would like to tell us?", "required": false}
+    ]}
+  ]
+}

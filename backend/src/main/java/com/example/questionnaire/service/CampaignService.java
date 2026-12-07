@@ -1,14 +1,17 @@
 package com.example.questionnaire.service;
 
-import com.example.questionnaire.dto.AnswerOptionDTO;
 import com.example.questionnaire.dto.CampaignDTO;
 import com.example.questionnaire.dto.CampaignResultsDTO;
-import com.example.questionnaire.dto.QuestionDTO;
 import com.example.questionnaire.model.AnswerOption;
 import com.example.questionnaire.model.Campaign;
 import com.example.questionnaire.model.Question;
+import com.example.questionnaire.model.QuestionType;
+import com.example.questionnaire.model.Survey;
+import com.example.questionnaire.model.SurveyVersion;
 import com.example.questionnaire.model.UserResponse;
 import com.example.questionnaire.repository.CampaignRepository;
+import com.example.questionnaire.repository.RecipientListRepository;
+import com.example.questionnaire.repository.SurveyRepository;
 import com.example.questionnaire.repository.UserResponseRepository;
 import com.example.questionnaire.security.CurrentUser;
 import com.example.questionnaire.security.ShareTokens;
@@ -24,40 +27,37 @@ import org.springframework.util.StringUtils;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
 /**
- * Campaign management for admins and creators. Access rules:
- * admin sees and manages every campaign and may delete; a creator sees and manages only the
- * campaigns they created (no delete). A campaign the caller may not see is reported as 404.
+ * Campaigns: a published survey version sent to people through a share link. Access rules: an admin
+ * sees and manages every campaign and may delete; a creator only the ones they created (no delete).
+ * A campaign the caller may not see is reported as 404.
  */
 @Service
 public class CampaignService {
 
-    public static final int MAX_QUESTIONS = 200;
-    public static final int MAX_OPTIONS = 50;
-    public static final int MAX_TEXT = 1000;
-
     private final CampaignRepository campaignRepository;
+    private final SurveyRepository surveys;
     private final UserResponseRepository responseRepository;
+    private final RecipientListRepository recipientLists;
     private final String publicUrl;
     private final WebhookProperties webhookProps;
     private final WebhookDeliveryRepository webhookDeliveries;
     private final ApplicationEventPublisher events;
 
-    public CampaignService(CampaignRepository campaignRepository,
-                           UserResponseRepository responseRepository,
-                           @Value("${app.public-url:}") String publicUrl,
-                           WebhookProperties webhookProps,
-                           WebhookDeliveryRepository webhookDeliveries,
-                           ApplicationEventPublisher events) {
+    public CampaignService(CampaignRepository campaignRepository, SurveyRepository surveys,
+                           UserResponseRepository responseRepository, RecipientListRepository recipientLists,
+                           @Value("${app.public-url:}") String publicUrl, WebhookProperties webhookProps,
+                           WebhookDeliveryRepository webhookDeliveries, ApplicationEventPublisher events) {
         this.events = events;
         this.campaignRepository = campaignRepository;
+        this.surveys = surveys;
         this.responseRepository = responseRepository;
+        this.recipientLists = recipientLists;
         this.webhookProps = webhookProps;
         this.webhookDeliveries = webhookDeliveries;
         String p = publicUrl == null ? "" : publicUrl.trim();
@@ -84,119 +84,212 @@ public class CampaignService {
         return convertToDTO(load(id, user));
     }
 
+    /** Creates a campaign from a published survey; a draft-only survey is a 409. */
     @Transactional
     public CampaignDTO createCampaign(CampaignDTO dto, CurrentUser user) {
         requireManager(user);
-        validate(dto);
-        Campaign campaign = convertToEntity(dto);
-        campaign.setOwnerSub(user.id());
-        campaign.setOwnerName(user.name());
-        campaign.setShareToken(ShareTokens.generate());
-        if (StringUtils.hasText(dto.getWebhookUrl())) {
-            WebhookService.apply(webhookProps, campaign, dto.getWebhookUrl(), dto.getWebhookEvents());
+        if (dto == null || dto.getSurveyId() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "surveyId is required");
         }
-        campaign = campaignRepository.save(campaign);
-        return convertToDTO(campaign);
+        Survey survey = surveys.findById(dto.getSurveyId())
+                .filter(s -> user.isAdmin() || Objects.equals(s.getOwnerSub(), user.id()))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Survey not found"));
+        SurveyVersion version = dto.getSurveyVersion() == null ? survey.latestPublished() : survey.version(dto.getSurveyVersion());
+        if (version == null) {
+            throw new ResponseStatusException(dto.getSurveyVersion() == null ? HttpStatus.CONFLICT : HttpStatus.NOT_FOUND,
+                    dto.getSurveyVersion() == null ? "Publish the survey before creating a campaign" : "Version not found");
+        }
+        if (!version.isPublished()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Version " + version.getVersionNo() + " is a draft; publish it first");
+        }
+        String name = StringUtils.hasText(dto.getName()) ? dto.getName().trim() : version.getTitle();
+        validateScalars(name, dto);
+        Campaign c = new Campaign();
+        c.setName(name);
+        c.setSurveyVersion(version);
+        c.setStartDate(dto.getStartDate());
+        c.setEndDate(dto.getEndDate());
+        c.setActive(dto.getActive() == null || dto.getActive());
+        c.setRequireLogin(dto.isRequireLogin());
+        c.setOwnerSub(user.id());
+        c.setOwnerName(user.name());
+        c.setShareToken(ShareTokens.generate());
+        c.setRecipientListId(checkList(dto.getRecipientListId(), user));
+        if (StringUtils.hasText(dto.getWebhookUrl())) {
+            WebhookService.apply(webhookProps, c, dto.getWebhookUrl(), dto.getWebhookEvents());
+        }
+        return convertToDTO(campaignRepository.save(c));
     }
 
-    /** Updates the campaign's own fields (questions are changed with {@link #replaceQuestions}). */
     @Transactional
     public CampaignDTO updateCampaign(Long id, CampaignDTO dto, CurrentUser user) {
-        Campaign campaign = load(id, user);
-        validateScalars(dto);
-        if (campaign.isActive() && !dto.isActive()) {
-            events.publishEvent(new CampaignClosed(campaign.getId()));
+        Campaign c = load(id, user);
+        String name = StringUtils.hasText(dto.getName()) ? dto.getName().trim() : c.getName();
+        validateScalars(name, dto);
+        boolean active = dto.getActive() == null ? c.isActive() : dto.getActive();
+        if (c.isActive() && !active) {
+            events.publishEvent(new CampaignClosed(c.getId()));
         }
-        campaign.setTitle(dto.getTitle());
-        campaign.setDescription(dto.getDescription());
-        campaign.setStartDate(dto.getStartDate());
-        campaign.setEndDate(dto.getEndDate());
-        campaign.setActive(dto.isActive());
-        campaign.setRequireLogin(dto.isRequireLogin());
-        WebhookService.apply(webhookProps, campaign, dto.getWebhookUrl(), dto.getWebhookEvents());
-        return convertToDTO(campaignRepository.save(campaign));
-    }
-
-    /** Replaces all questions; refused (409) once the campaign has responses. */
-    @Transactional
-    public CampaignDTO replaceQuestions(Long id, List<QuestionDTO> questions, CurrentUser user) {
-        Campaign campaign = load(id, user);
-        if (responseRepository.existsByQuestion_Campaign_Id(campaign.getId())) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Campaign already has responses; questions are locked");
+        c.setName(name);
+        c.setStartDate(dto.getStartDate());
+        c.setEndDate(dto.getEndDate());
+        c.setActive(active);
+        c.setRequireLogin(dto.isRequireLogin());
+        if (dto.getRecipientListId() != null) {
+            c.setRecipientListId(dto.getRecipientListId() <= 0 ? null : checkList(dto.getRecipientListId(), user));
         }
-        validateQuestions(questions);
-        campaign.getQuestions().clear();
-        campaignRepository.flush();
-        for (Question q : convertToEntity(questions, campaign)) {
-            q.setId(null);
-            campaign.getQuestions().add(q);
-        }
-        return convertToDTO(campaignRepository.save(campaign));
+        WebhookService.apply(webhookProps, c, dto.getWebhookUrl(), dto.getWebhookEvents());
+        return convertToDTO(campaignRepository.save(c));
     }
 
     @Transactional
     public void deleteCampaign(Long id, CurrentUser user) {
-        Campaign campaign = load(id, user);
+        Campaign c = load(id, user);
         if (!user.isAdmin()) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only an admin may delete campaigns");
         }
-        responseRepository.deleteByCampaignId(campaign.getId());
-        webhookDeliveries.deleteByCampaignId(campaign.getId());
-        campaignRepository.delete(campaign);
+        responseRepository.deleteByCampaignId(c.getId());
+        webhookDeliveries.deleteByCampaignId(c.getId());
+        campaignRepository.delete(c);
     }
 
     /** New share token; the old link stops working (404). */
     @Transactional
     public CampaignDTO rotateShareToken(Long id, CurrentUser user) {
-        Campaign campaign = load(id, user);
-        campaign.setShareToken(ShareTokens.generate());
-        return convertToDTO(campaignRepository.save(campaign));
+        Campaign c = load(id, user);
+        c.setShareToken(ShareTokens.generate());
+        return convertToDTO(campaignRepository.save(c));
     }
 
     /** Close (open=false) or reopen the campaign; a closed campaign's link answers 410. */
     @Transactional
     public CampaignDTO setOpen(Long id, boolean open, CurrentUser user) {
-        Campaign campaign = load(id, user);
-        if (campaign.isActive() && !open) {
-            events.publishEvent(new CampaignClosed(campaign.getId()));
+        Campaign c = load(id, user);
+        if (c.isActive() && !open) {
+            events.publishEvent(new CampaignClosed(c.getId()));
         }
-        campaign.setActive(open);
-        return convertToDTO(campaignRepository.save(campaign));
+        c.setActive(open);
+        return convertToDTO(campaignRepository.save(c));
     }
 
+    /** Moves the campaign to another published version of its survey (default: the latest). New answers record that version. */
+    @Transactional
+    public CampaignDTO upgrade(Long id, Integer versionNo, CurrentUser user) {
+        Campaign c = load(id, user);
+        Survey s = c.getSurveyVersion().getSurvey();
+        SurveyVersion target = versionNo == null ? s.latestPublished() : s.version(versionNo);
+        if (target == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Version not found");
+        }
+        if (!target.isPublished()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Version " + target.getVersionNo() + " is not published");
+        }
+        c.setSurveyVersion(target);
+        return convertToDTO(campaignRepository.save(c));
+    }
+
+    /** Counts a batch of invitation emails against the campaign (sent/responded tracking). */
+    @Transactional
+    public void recordInvites(Long id, int sent) {
+        campaignRepository.findById(id).ifPresent(c -> {
+            c.setInvitesSent(c.getInvitesSent() + sent);
+            campaignRepository.save(c);
+        });
+    }
+
+    /** Per question (grouped by machine name, so versions combine): option counts, averages, free-text answers. */
     @Transactional(readOnly = true)
     public CampaignResultsDTO getResults(Long id, CurrentUser user) {
-        Campaign campaign = load(id, user);
+        Campaign c = load(id, user);
         CampaignResultsDTO out = new CampaignResultsDTO();
-        out.setCampaignId(campaign.getId());
-        out.setTitle(campaign.getTitle());
-        out.setSubmissions(responseRepository.countSubmissions(campaign.getId()));
-        Map<Long, CampaignResultsDTO.QuestionResult> byQuestion = new LinkedHashMap<>();
-        for (Question q : campaign.getQuestions()) {
+        out.setCampaignId(c.getId());
+        out.setTitle(c.getName());
+        out.setSurveyId(c.getSurveyVersion().getSurvey().getId());
+        out.setSubmissions(responseRepository.countSubmissions(c.getId()));
+        Map<String, CampaignResultsDTO.QuestionResult> byName = new LinkedHashMap<>();
+        Map<String, double[]> sums = new LinkedHashMap<>();
+        for (Question q : c.getSurveyVersion().questions()) {
             CampaignResultsDTO.QuestionResult qr = new CampaignResultsDTO.QuestionResult();
             qr.setQuestionId(q.getId());
             qr.setText(q.getText());
             qr.setType(q.getType());
-            for (AnswerOption o : q.getOptions()) {
-                qr.getOptions().add(new CampaignResultsDTO.OptionCount(o.getId(), o.getText(), 0));
-            }
-            byQuestion.put(q.getId(), qr);
+            qr.setMachineName(q.getMachineName());
+            prefill(qr, q);
+            byName.put(q.getMachineName(), qr);
             out.getQuestions().add(qr);
         }
-        for (UserResponse r : responseRepository.findByQuestion_Campaign_Id(campaign.getId())) {
-            CampaignResultsDTO.QuestionResult qr = byQuestion.get(r.getQuestion().getId());
+        for (UserResponse r : responseRepository.findByCampaign_Id(c.getId())) {
+            Question q = r.getQuestion();
+            CampaignResultsDTO.QuestionResult qr = byName.get(q.getMachineName());
             if (qr == null) {
-                continue;
+                qr = new CampaignResultsDTO.QuestionResult();
+                qr.setText(q.getText());
+                qr.setType(q.getType());
+                qr.setMachineName(q.getMachineName());
+                byName.put(q.getMachineName(), qr);
+                out.getQuestions().add(qr);
             }
             if (r.getSelectedOption() != null) {
-                Long oid = r.getSelectedOption().getId();
-                qr.getOptions().stream().filter(o -> Objects.equals(o.getOptionId(), oid))
-                        .findFirst().ifPresent(o -> o.setCount(o.getCount() + 1));
+                AnswerOption sel = r.getSelectedOption();
+                CampaignResultsDTO.OptionCount oc = qr.getOptions().stream()
+                        .filter(o -> Objects.equals(o.getValue(), sel.getValueCode())).findFirst().orElse(null);
+                if (oc == null) {
+                    oc = new CampaignResultsDTO.OptionCount(sel.getId(), sel.getValueCode(), sel.getText(), 0);
+                    qr.getOptions().add(oc);
+                }
+                oc.setCount(oc.getCount() + 1);
+                qr.setAnswered(qr.getAnswered() + 1);
+                if (StringUtils.hasText(r.getTextResponse())) {
+                    qr.getTextAnswers().add(r.getTextResponse());
+                }
+            } else if (r.getNumericResponse() != null) {
+                String v = String.valueOf(Math.round(r.getNumericResponse()));
+                qr.getOptions().stream().filter(o -> o.getValue().equals(v)).findFirst()
+                        .ifPresent(o -> o.setCount(o.getCount() + 1));
+                double[] s = sums.computeIfAbsent(q.getMachineName(), k -> new double[2]);
+                s[0] += r.getNumericResponse();
+                s[1]++;
+                qr.setAnswered(qr.getAnswered() + 1);
             } else if (StringUtils.hasText(r.getTextResponse())) {
-                qr.getTextAnswers().add(r.getTextResponse());
+                QuestionType t = q.questionType();
+                if (t == QuestionType.YES_NO) {
+                    qr.getOptions().stream().filter(o -> o.getValue().equals(r.getTextResponse())).findFirst()
+                            .ifPresent(o -> o.setCount(o.getCount() + 1));
+                } else {
+                    qr.getTextAnswers().add(r.getTextResponse());
+                }
+                qr.setAnswered(qr.getAnswered() + 1);
             }
         }
+        sums.forEach((k, s) -> byName.get(k).setAverage(s[0] / s[1]));
         return out;
+    }
+
+    private static void prefill(CampaignResultsDTO.QuestionResult qr, Question q) {
+        QuestionType t = q.questionType();
+        if (t == null) {
+            return;
+        }
+        if (t.isChoice()) {
+            for (AnswerOption o : q.getOptions()) {
+                qr.getOptions().add(new CampaignResultsDTO.OptionCount(o.getId(), o.getValueCode(), o.getText(), 0));
+            }
+        } else if (t == QuestionType.YES_NO) {
+            qr.getOptions().add(new CampaignResultsDTO.OptionCount(null, "yes", "Yes", 0));
+            qr.getOptions().add(new CampaignResultsDTO.OptionCount(null, "no", "No", 0));
+        } else if (t == QuestionType.RATING || t == QuestionType.NPS) {
+            int min = t == QuestionType.NPS ? 0 : 1;
+            int max = t == QuestionType.NPS ? 10 : ratingMax(q);
+            for (int i = min; i <= max; i++) {
+                qr.getOptions().add(new CampaignResultsDTO.OptionCount(null, String.valueOf(i), String.valueOf(i), 0));
+            }
+        }
+    }
+
+    /** The scale's top for a rating question (5 or 10). */
+    public static int ratingMax(Question q) {
+        String cfg = q.getConfig();
+        return cfg != null && cfg.contains("10") ? 10 : 5;
     }
 
     /** Loads a campaign the user may manage, else 404. */
@@ -218,7 +311,7 @@ public class CampaignService {
         return publicUrl + "/r/" + token;
     }
 
-    /** Gives legacy/seeded campaigns without a token one (run at startup). */
+    /** Gives campaigns without a token one (run at startup). */
     @Transactional
     public int backfillShareTokens() {
         List<Campaign> missing = campaignRepository.findByShareTokenIsNull();
@@ -227,134 +320,58 @@ public class CampaignService {
         return missing.size();
     }
 
+    private Long checkList(Long listId, CurrentUser user) {
+        if (listId == null) {
+            return null;
+        }
+        return recipientLists.findById(listId)
+                .filter(l -> user.isAdmin() || Objects.equals(l.getOwnerSub(), user.id()))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Recipient list not found")).getId();
+    }
+
     private static void requireManager(CurrentUser user) {
         if (user == null || !user.canManageCampaigns()) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "admin or creator role required");
         }
     }
 
-    private static void validate(CampaignDTO dto) {
-        validateScalars(dto);
-        validateQuestions(dto.getQuestions());
-    }
-
-    private static void validateScalars(CampaignDTO dto) {
-        if (dto == null || !StringUtils.hasText(dto.getTitle()) || dto.getTitle().length() > 255) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "title is required (max 255 chars)");
+    private static void validateScalars(String name, CampaignDTO dto) {
+        if (!StringUtils.hasText(name) || name.length() > 255) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "name is required (max 255 chars)");
         }
-        if (dto.getDescription() != null && dto.getDescription().length() > 255) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "description max 255 chars");
+        if (dto.getStartDate() != null && dto.getEndDate() != null && dto.getEndDate().isBefore(dto.getStartDate())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "endDate is before startDate");
         }
     }
 
-    private static void validateQuestions(List<QuestionDTO> questions) {
-        if (questions == null) {
-            return;
-        }
-        if (questions.size() > MAX_QUESTIONS) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "too many questions");
-        }
-        for (QuestionDTO q : questions) {
-            if (q == null || !StringUtils.hasText(q.getText()) || q.getText().length() > 255) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "question text is required (max 255 chars)");
-            }
-            if (q.getOptions() != null) {
-                if (q.getOptions().size() > MAX_OPTIONS) {
-                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "too many options");
-                }
-                for (AnswerOptionDTO o : q.getOptions()) {
-                    if (o == null || o.getText() == null || o.getText().length() > 255) {
-                        throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "option text max 255 chars");
-                    }
-                }
-            }
-        }
-    }
-
-    public CampaignDTO convertToDTO(Campaign campaign) {
+    public CampaignDTO convertToDTO(Campaign c) {
         CampaignDTO dto = new CampaignDTO();
-        dto.setId(campaign.getId());
-        dto.setTitle(campaign.getTitle());
-        dto.setDescription(campaign.getDescription());
-        dto.setStartDate(campaign.getStartDate());
-        dto.setEndDate(campaign.getEndDate());
-        dto.setActive(campaign.isActive());
-        dto.setRequireLogin(campaign.isRequireLogin());
-        dto.setShareToken(campaign.getShareToken());
-        dto.setShareUrl(shareUrl(campaign.getShareToken()));
-        dto.setAcceptingResponses(campaign.isAcceptingResponses(LocalDateTime.now()));
-        dto.setOwnerName(campaign.getOwnerName());
-        dto.setWebhookUrl(campaign.getWebhookUrl());
-        dto.setWebhookEvents(campaign.getWebhookUrl() == null ? null : WebhookService.events(campaign));
-        if (campaign.getId() != null) {
-            dto.setResponseCount(responseRepository.countSubmissions(campaign.getId()));
+        SurveyVersion v = c.getSurveyVersion();
+        dto.setId(c.getId());
+        dto.setName(c.getName());
+        dto.setSurveyId(v.getSurvey().getId());
+        dto.setSurveyKey(v.getSurvey().getKey());
+        dto.setSurveyVersionId(v.getId());
+        dto.setSurveyVersion(v.getVersionNo());
+        dto.setStartDate(c.getStartDate());
+        dto.setEndDate(c.getEndDate());
+        dto.setActive(c.isActive());
+        dto.setRequireLogin(c.isRequireLogin());
+        dto.setShareToken(c.getShareToken());
+        dto.setShareUrl(shareUrl(c.getShareToken()));
+        dto.setAcceptingResponses(c.isAcceptingResponses(LocalDateTime.now()));
+        dto.setOwnerName(c.getOwnerName());
+        dto.setWebhookUrl(c.getWebhookUrl());
+        dto.setWebhookEvents(c.getWebhookUrl() == null ? null : WebhookService.events(c));
+        dto.setRecipientListId(c.getRecipientListId());
+        dto.setInvitesSent(c.getInvitesSent());
+        SurveyVersion latest = v.getSurvey().latestPublished();
+        if (latest != null && latest.getVersionNo() > v.getVersionNo()) {
+            dto.setNewerVersionAvailable(latest.getVersionNo());
         }
-        List<QuestionDTO> questionDTOS = new ArrayList<>();
-        for (Question question : campaign.getQuestions()) {
-            QuestionDTO questionDTO = new QuestionDTO();
-
-            List<AnswerOptionDTO> answerOptionDTOS = new ArrayList<>();
-            for (AnswerOption answerOption : question.getOptions()) {
-                AnswerOptionDTO answerOptionDTO = new AnswerOptionDTO();
-                answerOptionDTO.setId(answerOption.getId());
-                answerOptionDTO.setOrderIndex(answerOption.getOrderIndex());
-                answerOptionDTO.setQuestionId(question.getId());
-                answerOptionDTO.setText(answerOption.getText());
-                answerOptionDTOS.add(answerOptionDTO);
-            }
-            questionDTO.setOptions(answerOptionDTOS);
-            questionDTO.setId(question.getId());
-            questionDTO.setType(question.getType());
-            questionDTO.setText(question.getText());
-            questionDTO.setRequired(question.isRequired());
-            questionDTO.setCampaignId(campaign.getId());
-            questionDTO.setOrderIndex(question.getOrderIndex());
-            questionDTOS.add(questionDTO);
+        if (c.getId() != null) {
+            dto.setResponseCount(responseRepository.countSubmissions(c.getId()));
         }
-        dto.setQuestions(questionDTOS);
         return dto;
-    }
-
-    private Campaign convertToEntity(CampaignDTO dto) {
-        Campaign campaign = new Campaign();
-
-        campaign.setQuestions(convertToEntity(dto.getQuestions(), campaign));
-        campaign.setTitle(dto.getTitle());
-        campaign.setDescription(dto.getDescription());
-        campaign.setStartDate(dto.getStartDate());
-        campaign.setEndDate(dto.getEndDate());
-        campaign.setActive(dto.isActive());
-        campaign.setRequireLogin(dto.isRequireLogin());
-        return campaign;
-    }
-
-    private List<Question> convertToEntity(List<QuestionDTO> questions, Campaign campaign) {
-        List<Question> questionList = new ArrayList<>();
-        if (questions == null) {
-            return questionList;
-        }
-        for (QuestionDTO questionDTO : questions) {
-            Question question = new Question();
-            question.setCampaign(campaign);
-            // A new campaign's questions are always new entities: ignore client-sent ids
-            // (id == 0 or a real id from another campaign) so Hibernate assigns fresh ones.
-            question.setText(questionDTO.getText());
-            question.setType(questionDTO.getType());
-            question.setOrderIndex(questionDTO.getOrderIndex());
-            List<AnswerOption> answerOptions = new ArrayList<>();
-            if (questionDTO.getOptions() != null) {
-                for (AnswerOptionDTO answerOptionDTO : questionDTO.getOptions()) {
-                    AnswerOption answerOption = new AnswerOption();
-                    answerOption.setQuestion(question);
-                    answerOption.setText(answerOptionDTO.getText());
-                    answerOption.setOrderIndex(answerOptionDTO.getOrderIndex());
-                    answerOptions.add(answerOption);
-                }
-            }
-            question.setOptions(answerOptions);
-            question.setRequired(questionDTO.isRequired());
-            questionList.add(question);
-        }
-        return questionList;
     }
 }
