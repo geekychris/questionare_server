@@ -1,7 +1,6 @@
 package com.example.questionnaire.mail;
 
 import com.example.questionnaire.repository.CampaignRepository;
-import com.example.questionnaire.repository.UserResponseRepository;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.AfterAll;
@@ -68,7 +67,7 @@ class InviteApiTest {
     @Autowired
     CampaignRepository campaigns;
     @Autowired
-    UserResponseRepository responses;
+    org.springframework.jdbc.core.JdbcTemplate jdbc;
 
     static RequestPostProcessor user(String sub, String name, String... roles) {
         List<GrantedAuthority> authorities = Arrays.stream(roles)
@@ -84,18 +83,16 @@ class InviteApiTest {
 
     @BeforeEach
     void clean() {
-        responses.deleteAll();
-        campaigns.deleteAll();
+        com.example.questionnaire.support.TestData.clean(jdbc);
         SMTP.clear();
     }
 
     long create(RequestPostProcessor who) throws Exception {
-        MvcResult r = mvc.perform(post("/api/campaigns").with(who).with(csrf()).contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"title":"Lunch\\r\\nBcc: x@evil.com","description":"d","active":true,"questions":[
-                                  {"text":"Why","type":"TEXT","required":false,"orderIndex":1,"options":[]}]}"""))
-                .andExpect(status().isOk()).andReturn();
-        return json.readTree(r.getResponse().getContentAsString()).get("id").asLong();
+        var api = new com.example.questionnaire.support.ApiHelper(mvc, json);
+        long survey = api.publishedSurvey(who, """
+                {"title":"Lunch\\r\\nBcc: x@evil.com","intro":"d","sections":[{"questions":[
+                  {"qid":"why","type":"SHORT_TEXT","text":"Why","required":false}]}]}""");
+        return api.campaign(who, survey, null).get("id").asLong();
     }
 
     MvcResult invite(RequestPostProcessor who, long id, String body, int expect) throws Exception {

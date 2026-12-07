@@ -1,773 +1,177 @@
-components:
-  schemas:
-    CampaignDTO:
-      type: object
-      properties:
-        id:
-          type: integer
-          format: int64
-          description: Unique identifier for the campaign
-        name:
-          type: string
-          description: Name of the campaign
-        description:
-          type: string
-          description: Description of the campaign
-        startDate:
-          type: string
-          format: date-time
-          description: Start date of the campaign
-        endDate:
-          type: string
-          format: date-time
-          description: End date of the campaign
-        active:
-          type: boolean
-          description: Indicates if the campaign is active
-        questions:
-          type: array
-          items:
-            $ref: '#/components/schemas/QuestionDTO'
-          description: List of questions in the campaign
-      required:
-        - name
-        - startDate
-        - endDate
-
-    QuestionDTO:
-      type: object
-      properties:
-        id:
-          type: integer
-          format: int64
-          description: Unique identifier for the question
-        text:
-          type: string
-          description: The question text
-        campaignId:
-          type: integer
-          format: int64
-          description: ID of the campaign this question belongs to
-        required:
-          type: boolean
-          description: Indicates if an answer to this question is required
-        orderIndex:
-          type: integer
-          description: The display order of the question within the campaign
-        answerOptions:
-          type: array
-          items:
-            $ref: '#/components/schemas/AnswerOptionDTO'
-          description: Available answer options for the question
-      required:
-        - text
-        - campaignId
-
-    AnswerOptionDTO:
-      type: object
-      properties:
-        id:
-          type: integer
-          format: int64
-          description: Unique identifier for the answer option
-        text:
-          type: string
-          description: The text of the answer option
-        questionId:
-          type: integer
-          format: int64
-          description: ID of the question this answer option belongs to
-        orderIndex:
-          type: integer
-          description: The display order of the answer option within the question
-      required:
-        - text
-        - questionId
-
-    UserResponseDTO:
-      type: object
-      properties:
-        id:
-          type: integer
-          format: int64
-          description: Unique identifier for the user response
-        userId:
-          type: string
-          description: Identifier of the user who submitted the response
-        questionId:
-          type: integer
-          format: int64
-          description: ID of the question being answered
-        answerOptionId:
-          type: integer
-          format: int64
-          description: ID of the selected answer option
-        customAnswer:
-          type: string
-          description: Custom text answer provided by the user, if applicable
-        submissionDate:
-          type: string
-          format: date-time
-          description: Date and time when the response was submitted
-      required:
-        - userId
-        - questionId
-
-    CampaignSummaryDTO:
-      type: object
-      properties:
-        id:
-          type: integer
-          format: int64
-        name:
-          type: string
-        description:
-          type: string
-        active:
-          type: boolean
-        questionCount:
-          type: integer
-          description: Number of questions in the campaign
-        responseCount:
-          type: integer
-          description: Number of user responses received
-
-  responses:
-    BadRequest:
-      description: Bad request - invalid input parameter or request body
-      content:
-        application/json:
-          schema:
-            type: object
-            properties:
-              status:
-                type: integer
-                example: 400
-              error:
-                type: string
-                example: "Bad Request"
-              message:
-                type: string
-                example: "Invalid input data provided"
-              path:
-                type: string
-                example: "/api/campaigns"
-              timestamp:
-                type: string
-                format: date-time
-
-    NotFound:
-      description: Resource not found
-      content:
-        application/json:
-          schema:
-            type: object
-            properties:
-              status:
-                type: integer
-                example: 404
-              error:
-                type: string
-                example: "Not Found"
-              message:
-                type: string
-                example: "Resource with ID 123 not found"
-              path:
-                type: string
-                example: "/api/campaigns/123"
-              timestamp:
-                type: string
-                format: date-time
-
-    InternalServerError:
-      description: Internal server error
-      content:
-        application/json:
-          schema:
-            type: object
-            properties:
-              status:
-                type: integer
-                example: 500
-              error:
-                type: string
-                example: "Internal Server Error"
-              message:
-                type: string
-                example: "An unexpected error occurred"
-              path:
-                type: string
-                example: "/api/campaigns"
-              timestamp:
-                type: string
-                format: date-time
-
-    Unauthorized:
-      description: Unauthorized - authentication required
-      content:
-        application/json:
-          schema:
-            type: object
-            properties:
-              status:
-                type: integer
-                example: 401
-              error:
-                type: string
-                example: "Unauthorized"
-              message:
-                type: string
-                example: "Authentication is required to access this resource"
-              path:
-                type: string
-              timestamp:
-                type: string
-                format: date-time
-
-    Forbidden:
-      description: Forbidden - insufficient permissions
-      content:
-        application/json:
-          schema:
-            type: object
-            properties:
-              status:
-                type: integer
-                example: 403
-              error:
-                type: string
-                example: "Forbidden"
-              message:
-                type: string
-                example: "You do not have permission to access this resource"
-              path:
-                type: string
-              timestamp:
-                type: string
-                format: date-time
-
 openapi: 3.0.3
 info:
   title: Questionnaire API
+  version: 2.0.0
   description: |
-    API for managing questionnaires, including campaigns, questions, and user responses.
-    This API allows for creating and managing survey campaigns, defining questions and answer options,
-    and collecting user responses.
-  version: 1.0.0
-  contact:
-    name: Questionnaire API Support
-    email: support@example.com
+    SURVEY-2. A **survey** is what you ask (versioned: draft, then published and immutable).
+    A **campaign** is a published survey version sent to a list of people through a share link.
+    Authors sign in (OIDC) or use an API token (`Authorization: Bearer`). Writes from a browser session
+    need the CSRF token from `GET /api/csrf`. Respondents use `/r/{token}` and never sign in
+    (unless the campaign sets `requireLogin`).
 servers:
   - url: http://localhost:8080
-    description: Local development server
-  - url: https://api.example.com
-    description: Production server
-
 tags:
-  - name: Campaigns
-    description: Operations related to questionnaire campaigns
-  - name: Questions
-    description: Operations related to questions within campaigns
-  - name: User Responses
-    description: Operations related to user responses to questionnaires
-
+  - name: surveys
+  - name: campaigns
+  - name: respondents
+  - name: export
+  - name: recipient-lists
 paths:
+  /api/surveys:
+    get: {tags: [surveys], summary: 'Surveys you may see (admin sees all)', responses: {'200': {description: list}}}
+    post:
+      tags: [surveys]
+      summary: Create a draft, blank or from a template
+      requestBody:
+        content: {application/json: {schema: {type: object, required: [title], properties: {title: {type: string}, template: {type: string, enum: [event_feedback, product_feedback, nps]}}}}}
+      responses: {'201': {description: the draft (SurveyDocument)}}
+  /api/surveys/templates:
+    get: {tags: [surveys], summary: 'Template catalogue', responses: {'200': {description: '[{name,title,questions}]'}}}
+  /api/surveys/templates/{name}:
+    get: {tags: [surveys], summary: 'One template as a document', parameters: [{name: name, in: path, required: true, schema: {type: string}}], responses: {'200': {description: SurveyDocument}, '404': {description: unknown}}}
+  /api/surveys/{id}:
+    parameters: [{name: id, in: path, required: true, schema: {type: integer, format: int64}}]
+    get:
+      tags: [surveys]
+      summary: The draft if there is one, else the latest version
+      parameters: [{name: version, in: query, schema: {type: integer}}]
+      responses: {'200': {description: SurveyDocument}}
+    delete: {tags: [surveys], summary: 'Delete a survey that has no campaigns (admin)', responses: {'204': {description: deleted}, '409': {description: has campaigns}}}
+  /api/surveys/{id}/draft:
+    put:
+      tags: [surveys]
+      summary: Replace the draft (autosave)
+      description: 400 with `errors:[{path,message}]` when invalid; 409 when the version is published or a published machine name changes.
+      requestBody: {content: {application/json: {schema: {$ref: '#/components/schemas/SurveyDocument'}}}}
+      responses: {'200': {description: saved document}, '400': {description: validation errors}, '409': {description: immutable}}
+  /api/surveys/{id}/publish:
+    post: {tags: [surveys], summary: 'Publish the draft; it becomes immutable', responses: {'200': {description: published document}, '400': {description: invalid}}}
+  /api/surveys/{id}/versions:
+    post: {tags: [surveys], summary: 'Start the next draft from the latest published version (same qids and machine names)', responses: {'201': {description: draft}}}
+  /api/surveys/{id}/duplicate:
+    post: {tags: [surveys], summary: 'Copy into a new survey ("(copy)", draft v1, new qids, same machine names)', responses: {'201': {description: new survey}}}
+  /api/surveys/{id}/schema:
+    get: {tags: [export], summary: 'Column dictionary and JSON Schema for exports across all published versions (firstSeenVersion per column)', responses: {'200': {description: schema}}}
   /api/campaigns:
-    get:
-      tags:
-        - Campaigns
-      summary: Get all campaigns
-      description: Retrieves a list of all available questionnaire campaigns
-      operationId: getAllCampaigns
-      responses:
-        '200':
-          description: Successfully retrieved campaigns
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/CampaignDTO'
-              example:
-                - id: 1
-                  name: "Customer Satisfaction Survey"
-                  description: "Survey to measure customer satisfaction with our services"
-                  startDate: "2023-01-01"
-                  endDate: "2023-12-31"
-                  active: true
-                - id: 2
-                  name: "Product Feedback"
-                  description: "Collect feedback on our new product line"
-                  startDate: "2023-06-01"
-                  endDate: "2023-08-31"
-                  active: true
-        '500':
-          $ref: '#/components/responses/InternalServerError'
+    get: {tags: [campaigns], summary: 'Campaigns (admin all, creator own)', responses: {'200': {description: '[CampaignDTO]'}}}
     post:
-      tags:
-        - Campaigns
-      summary: Create a new campaign
-      description: Creates a new questionnaire campaign
-      operationId: createCampaign
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/CampaignDTO'
-            example:
-              name: "Employee Engagement Survey"
-              description: "Annual survey to measure employee engagement"
-              startDate: "2023-09-01"
-              endDate: "2023-09-30"
-              active: true
-      responses:
-        '201':
-          description: Campaign successfully created
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/CampaignDTO'
-              example:
-                id: 3
-                name: "Employee Engagement Survey"
-                description: "Annual survey to measure employee engagement"
-                startDate: "2023-09-01"
-                endDate: "2023-09-30"
-                active: true
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '500':
-          $ref: '#/components/responses/InternalServerError'
-
+      tags: [campaigns]
+      summary: 'Send a published survey to people. Compatibility: a body with questions and no surveyId (cloud-stack survey-create) creates and publishes a survey first; the response adds questions[]'
+      requestBody: {content: {application/json: {schema: {type: object, required: [surveyId], properties: {surveyId: {type: integer}, versionNo: {type: integer, description: default latest published}, name: {type: string}, startDate: {type: string, format: date-time}, endDate: {type: string, format: date-time}, active: {type: boolean}, requireLogin: {type: boolean}, webhookUrl: {type: string}, recipientListId: {type: integer}}}}}}
+      responses: {'201': {description: CampaignDTO}, '400': {description: survey has no published version}}
   /api/campaigns/{id}:
-    parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: integer
-          format: int64
-        description: ID of the campaign
-    get:
-      tags:
-        - Campaigns
-      summary: Get campaign by ID
-      description: Retrieves a specific campaign by its ID
-      operationId: getCampaignById
-      responses:
-        '200':
-          description: Successfully retrieved campaign
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/CampaignDTO'
-              example:
-                id: 1
-                name: "Customer Satisfaction Survey"
-                description: "Survey to measure customer satisfaction with our services"
-                startDate: "2023-01-01"
-                endDate: "2023-12-31"
-                active: true
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '500':
-          $ref: '#/components/responses/InternalServerError'
-    put:
-      tags:
-        - Campaigns
-      summary: Update a campaign
-      description: Updates an existing campaign
-      operationId: updateCampaign
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/CampaignDTO'
-            example:
-              id: 1
-              name: "Updated Customer Satisfaction Survey"
-              description: "Updated survey to measure customer satisfaction"
-              startDate: "2023-01-01"
-              endDate: "2023-12-31"
-              active: false
-      responses:
-        '200':
-          description: Campaign successfully updated
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/CampaignDTO'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '500':
-          $ref: '#/components/responses/InternalServerError'
-    delete:
-      tags:
-        - Campaigns
-      summary: Delete a campaign
-      description: Deletes a campaign by its ID
-      operationId: deleteCampaign
-      responses:
-        '204':
-          description: Campaign successfully deleted
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '500':
-          $ref: '#/components/responses/InternalServerError'
-
-  /api/campaigns/{id}/questions:
-    parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: integer
-          format: int64
-        description: ID of the campaign
-    get:
-      tags:
-        - Campaigns
-        - Questions
-      summary: Get questions for a campaign
-      description: Retrieves all questions associated with a specific campaign
-      operationId: getQuestionsByCampaignId
-      responses:
-        '200':
-          description: Successfully retrieved questions
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/QuestionDTO'
-              example:
-                - id: 1
-                  campaignId: 1
-                  text: "How satisfied are you with our services?"
-                  required: true
-                  orderIndex: 1
-                  questionType: "MULTIPLE_CHOICE"
-                  answerOptions:
-                    - id: 1
-                      questionId: 1
-                      text: "Very satisfied"
-                      orderIndex: 1
-                    - id: 2
-                      questionId: 1
-                      text: "Somewhat satisfied"
-                      orderIndex: 2
-                    - id: 3
-                      questionId: 1
-                      text: "Neutral"
-                      orderIndex: 3
-                - id: 2
-                  campaignId: 1
-                  text: "Do you have any additional comments?"
-                  required: false
-                  orderIndex: 2
-                  questionType: "TEXT"
-                  answerOptions: []
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '500':
-          $ref: '#/components/responses/InternalServerError'
-
-  /api/questions:
-    get:
-      tags:
-        - Questions
-      summary: Get all questions
-      description: Retrieves a list of all questions across all campaigns
-      operationId: getAllQuestions
-      responses:
-        '200':
-          description: Successfully retrieved questions
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/QuestionDTO'
-        '500':
-          $ref: '#/components/responses/InternalServerError'
+    parameters: [{name: id, in: path, required: true, schema: {type: integer, format: int64}}]
+    get: {tags: [campaigns], summary: 'One campaign', responses: {'200': {description: CampaignDTO}}}
+    put: {tags: [campaigns], summary: 'Update name, dates, flags, webhook, recipient list (not the survey version)', responses: {'200': {description: CampaignDTO}}}
+    delete: {tags: [campaigns], summary: 'Delete with its responses (admin)', responses: {'204': {description: deleted}}}
+  /api/campaigns/{id}/upgrade:
+    post: {tags: [campaigns], summary: 'Move to the latest published version of its survey (explicit; campaigns are pinned)', responses: {'200': {description: CampaignDTO}}}
+  /api/campaigns/{id}/share:
+    get: {tags: [campaigns], summary: '{token,url,open,requireLogin}', responses: {'200': {description: share info}}}
+  /api/campaigns/{id}/share/{action}:
+    post: {tags: [campaigns], summary: 'rotate, close or open the link', parameters: [{name: action, in: path, required: true, schema: {type: string, enum: [rotate, close, open]}}, {name: id, in: path, required: true, schema: {type: integer}}], responses: {'200': {description: share info}}}
+  /api/campaigns/{id}/results:
+    get: {tags: [campaigns], summary: 'Aggregated by machine name (counts per option, average for ratings, free text). questions[].questionType is exact; questions[].type is TEXT for SHORT_TEXT, LONG_TEXT and DATE (legacy contract)', responses: {'200': {description: CampaignResultsDTO}}}
+  /api/campaigns/{id}/invites:
     post:
-      tags:
-        - Questions
-      summary: Create a new question
-      description: Creates a new question for a specific campaign
-      operationId: createQuestion
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/QuestionDTO'
-            example:
-              campaignId: 1
-              text: "How likely are you to recommend our service to others?"
-              required: true
-              orderIndex: 3
-              questionType: "RATING"
-              answerOptions:
-                - text: "1 - Not likely"
-                  orderIndex: 1
-                - text: "2"
-                  orderIndex: 2
-                - text: "3"
-                  orderIndex: 3
-                - text: "4"
-                  orderIndex: 4
-                - text: "5 - Very likely"
-                  orderIndex: 5
-      responses:
-        '201':
-          description: Question successfully created
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/QuestionDTO'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '500':
-          $ref: '#/components/responses/InternalServerError'
-
-  /api/questions/{id}:
-    parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: integer
-          format: int64
-        description: ID of the question
+      tags: [campaigns]
+      summary: Email the link; with no addresses it uses the campaign's recipient list
+      requestBody: {content: {application/json: {schema: {type: object, properties: {to: {description: array or comma/newline separated string}, listIds: {type: array, items: {type: integer}}, note: {type: string}}}}}}
+      responses: {'200': {description: '{results:[{to,sent,error}],sent,notSent}'}}
+  /api/campaigns/{id}/export:
     get:
-      tags:
-        - Questions
-      summary: Get question by ID
-      description: Retrieves a specific question by its ID
-      operationId: getQuestionById
-      responses:
-        '200':
-          description: Successfully retrieved question
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/QuestionDTO'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '500':
-          $ref: '#/components/responses/InternalServerError'
-    put:
-      tags:
-        - Questions
-      summary: Update a question
-      description: Updates an existing question
-      operationId: updateQuestion
+      tags: [export]
+      summary: Responses for a warehouse, big-data tool or LabelHive
+      description: Pages of submissions. `X-Next-Cursor` response header holds the next `after`; empty when done. Streams CSV or JSON Lines.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+        - {name: format, in: query, schema: {type: string, enum: [csv, jsonl, labelhive], default: csv}}
+        - {name: shape, in: query, schema: {type: string, enum: [wide, long], default: wide}}
+        - {name: after, in: query, schema: {type: integer, default: 0}, description: cursor from X-Next-Cursor}
+        - {name: limit, in: query, schema: {type: integer, default: 0}, description: submissions per page (0 = server default)}
+        - {name: field, in: query, schema: {type: string}, description: labelhive only; machine name of the question to label}
+      responses: {'200': {description: rows, headers: {X-Next-Cursor: {schema: {type: string}}}}}
+  /r/{token}:
+    get: {tags: [respondents], summary: 'The survey page (public, mobile first)', parameters: [{name: token, in: path, required: true, schema: {type: string}}], responses: {'200': {description: HTML}, '404': {description: unknown token}, '410': {description: closed}}}
+  /r/{token}/form:
+    get: {tags: [respondents], summary: 'The pinned survey version as JSON (sections, questions, options, showIf)', parameters: [{name: token, in: path, required: true, schema: {type: string}}], responses: {'200': {description: form}}}
+  /r/{token}/responses:
+    post:
+      tags: [respondents]
+      summary: Submit one response. Needs `X-Respondent` header and JSON; no CSRF token.
+      parameters: [{name: token, in: path, required: true, schema: {type: string}}]
       requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/QuestionDTO'
-      responses:
-        '200':
-          description: Question successfully updated
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/QuestionDTO'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '500':
-          $ref: '#/components/responses/InternalServerError'
-    delete:
-      tags:
-        - Questions
-      summary: Delete a question
-      description: Deletes a question by its ID
-      operationId: deleteQuestion
-      responses:
-        '204':
-          description: Question successfully deleted
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '500':
-          $ref: '#/components/responses/InternalServerError'
-
-  /api/questions/{id}/answer-options:
-    parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: integer
-          format: int64
-        description: ID of the question
-    get:
-      tags:
-        - Questions
-      summary: Get answer options for a question
-      description: Retrieves all answer options associated with a specific question
-      operationId: getAnswerOptionsByQuestionId
-      responses:
-        '200':
-          description: Successfully retrieved answer options
-          content:
-            application/json:
-              schema:
+        content: {application/json: {schema: {type: object, properties: {answers: {type: array, items: {$ref: '#/components/schemas/Answer'}}}}}}
+      responses: {'201': {description: stored}, '400': {description: 'invalid, missing required, or an answer to a hidden question'}, '409': {description: already answered}, '410': {description: closed}}
+  /api/recipient-lists:
+    get: {tags: [recipient-lists], summary: 'Lists', responses: {'200': {description: list}}}
+    post: {tags: [recipient-lists], summary: 'Create {name, members?}', responses: {'201': {description: list}}}
+components:
+  schemas:
+    Answer:
+      type: object
+      required: [questionId]
+      properties:
+        questionId: {type: integer}
+        optionId: {type: integer, description: single choice / other}
+        optionIds: {type: array, items: {type: integer}, description: multiple choice}
+        value: {type: string, description: 'rating 1-5 or 1-10, nps 0-10, yes/no ("yes"/"no"), date (YYYY-MM-DD)'}
+        text: {type: string, description: short or long text (max 2000)}
+        otherText: {type: string, description: text for the "other" option}
+    SurveyDocument:
+      type: object
+      required: [title, sections]
+      properties:
+        id: {type: integer}
+        key: {type: string}
+        versionNo: {type: integer}
+        status: {type: string, enum: [DRAFT, PUBLISHED]}
+        editable: {type: boolean}
+        everPublished: {type: boolean}
+        title: {type: string}
+        intro: {type: string}
+        sections:
+          type: array
+          items:
+            type: object
+            properties:
+              title: {type: string}
+              questions:
                 type: array
                 items:
-                  $ref: '#/components/schemas/AnswerOptionDTO'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '500':
-          $ref: '#/components/responses/InternalServerError'
-
-  /api/answer-options:
-    post:
-      tags:
-        - Questions
-      summary: Create a new answer option
-      description: Creates a new answer option for a specific question
-      operationId: createAnswerOption
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/AnswerOptionDTO'
-            example:
-              questionId: 1
-              text: "Extremely satisfied"
-              orderIndex: 0
-      responses:
-        '201':
-          description: Answer option successfully created
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/AnswerOptionDTO'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '500':
-          $ref: '#/components/responses/InternalServerError'
-
-  /api/answer-options/{id}:
-    parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: integer
-          format: int64
-        description: ID of the answer option
-    put:
-      tags:
-        - Questions
-      summary: Update an answer option
-      description: Updates an existing answer option
-      operationId: updateAnswerOption
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/AnswerOptionDTO'
-      responses:
-        '200':
-          description: Answer option successfully updated
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/AnswerOptionDTO'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '500':
-          $ref: '#/components/responses/InternalServerError'
-    delete:
-      tags:
-        - Questions
-      summary: Delete an answer option
-      description: Deletes an answer option by its ID
-      operationId: deleteAnswerOption
-      responses:
-        '204':
-          description: Answer option successfully deleted
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '500':
-          $ref: '#/components/responses/InternalServerError'
-
-  /api/user-responses:
-    get:
-      tags:
-        - User Responses
-      summary: Get all user responses
-      description: Retrieves a list of all user responses
-      operationId: getAllUserResponses
-      responses:
-        '200':
-          description: Successfully retrieved user responses
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/UserResponseDTO'
-        '500':
-          $ref: '#/components/responses/InternalServerError'
-    post:
-      tags:
-        - User Responses
-      summary: Submit a user response
-      description: Records a user's response to a question
-      operationId: submitUserResponse
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/UserResponseDTO'
-            example:
-              userId: "user123"
-              campaignId: 1
-              questionId: 1
-              answerOptionId: 2
-              textResponse: null
-              submissionDate: "2023-07-15T14:30:00Z"
-      responses:
-        '201':
-          description: User response successfully recorded
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/UserResponseDTO'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '500':
-          $ref: '#/components/responses/InternalServerError'
-
-  /api/user-responses/{id}:
-    parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: integer
-          format: int64
-        description: ID of the user response
-    get:
-      tags:
-        - User Responses
-      summary: Get user response by ID
-      description: Retrieves a specific user response by its ID
-      operationId:
-
+                  type: object
+                  required: [type, text]
+                  properties:
+                    qid: {type: string, description: stable id, never reused}
+                    machineName: {type: string, description: 'snake_case, unique per survey, the export column name; fixed once published'}
+                    type: {type: string, enum: [SINGLE_CHOICE, MULTIPLE_CHOICE, RATING, NPS, SHORT_TEXT, LONG_TEXT, YES_NO, DATE, OTHER]}
+                    text: {type: string}
+                    required: {type: boolean}
+                    config: {type: object, description: 'rating: {max: 5|10}'}
+                    showIf:
+                      type: object
+                      nullable: true
+                      description: One condition on an EARLIER question.
+                      properties: {qid: {type: string}, op: {type: string, enum: [eq, neq, in, answered]}, value: {}}
+                    options:
+                      type: array
+                      items: {type: object, properties: {value: {type: string}, text: {type: string}, allowOther: {type: boolean}}}
+    CampaignDTO:
+      type: object
+      properties:
+        id: {type: integer}
+        name: {type: string}
+        surveyId: {type: integer}
+        surveyVersion: {type: integer}
+        shareToken: {type: string}
+        shareUrl: {type: string}
+        active: {type: boolean}
+        acceptingResponses: {type: boolean}
+        requireLogin: {type: boolean}
+        startDate: {type: string, format: date-time}
+        endDate: {type: string, format: date-time}
+        recipientListId: {type: integer}
+        invitesSent: {type: integer}
+        responseCount: {type: integer}
+        webhookUrl: {type: string}
+        ownerName: {type: string}

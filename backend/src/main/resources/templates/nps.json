@@ -1,0 +1,11 @@
+{
+  "title": "Net Promoter Score",
+  "intro": "One question, one optional follow-up.",
+  "sections": [
+    {"title": null, "questions": [
+      {"qid": "score", "type": "NPS", "text": "How likely are you to recommend us to a friend or colleague?", "required": true},
+      {"qid": "reason", "type": "LONG_TEXT", "text": "What is the main reason for your score?", "required": false,
+       "showIf": {"qid": "score", "op": "answered"}}
+    ]}
+  ]
+}

@@ -3,10 +3,10 @@
 # ("no cloudstack.build.yaml or other build file pr-check recognises").
 stack: maven-library
 commands:
-  setup: cd frontend && npm ci --cache "$PWD/../.npm-cache" --no-audit --no-fund
+  setup: cd frontend && npm ci --cache "$PWD/../.npm-cache" --no-audit --no-fund && cd ../backend/src/main/web && npm ci --cache "$PWD/../../../../.npm-cache" --no-audit --no-fund
   build: mvn -B -f backend/pom.xml -Dmaven.repo.local="$PWD/.mvn-repo" -DskipTests package && cd frontend && npm run build
-  test: mvn -B -f backend/pom.xml -Dmaven.repo.local="$PWD/.mvn-repo" test
-  verify: mvn -B -f backend/pom.xml -Dmaven.repo.local="$PWD/.mvn-repo" verify && cd frontend && npm run build
+  test: mvn -B -f backend/pom.xml -Dmaven.repo.local="$PWD/.mvn-repo" test && cd backend/src/main/web && npm test
+  verify: mvn -B -f backend/pom.xml -Dmaven.repo.local="$PWD/.mvn-repo" verify && (cd backend/src/main/web && npm test) && cd frontend && npm run build
 environment:
   capabilities: [java-21, maven, node-20]
   env: {TZ: UTC, CI: "true"}

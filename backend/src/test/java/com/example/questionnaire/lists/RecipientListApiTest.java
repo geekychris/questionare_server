@@ -3,7 +3,6 @@ package com.example.questionnaire.lists;
 import com.example.questionnaire.mail.FakeSmtpServer;
 import com.example.questionnaire.repository.CampaignRepository;
 import com.example.questionnaire.repository.RecipientListRepository;
-import com.example.questionnaire.repository.UserResponseRepository;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.AfterAll;
@@ -72,7 +71,7 @@ class RecipientListApiTest {
     @Autowired
     CampaignRepository campaigns;
     @Autowired
-    UserResponseRepository responses;
+    org.springframework.jdbc.core.JdbcTemplate jdbc;
     @Autowired
     RecipientListRepository lists;
 
@@ -94,14 +93,11 @@ class RecipientListApiTest {
         };
     }
 
-    static final String CAMPAIGN = """
-            {"title":"Lunch","description":"d","active":true,"questions":[
-              {"text":"Pizza?","type":"MULTIPLE_CHOICE","required":true,"orderIndex":1,"options":[{"text":"Yes"},{"text":"No"}]}]}""";
+    static final String CAMPAIGN = "{\"surveyId\":1}";
 
     @BeforeEach
     void clean() {
-        responses.deleteAll();
-        campaigns.deleteAll();
+        com.example.questionnaire.support.TestData.clean(jdbc);
         lists.deleteAll();
         SMTP.clear();
     }
@@ -112,9 +108,11 @@ class RecipientListApiTest {
 
     @Test
     void bearerTokenCreatesWithoutCsrfOrSession() throws Exception {
+        long survey = new com.example.questionnaire.support.ApiHelper(mvc, json)
+                .publishedSurvey(bearer(TOKEN), com.example.questionnaire.support.ApiHelper.LUNCH);
         MvcResult r = mvc.perform(post("/api/campaigns").with(bearer(TOKEN))
-                        .contentType(MediaType.APPLICATION_JSON).content(CAMPAIGN))
-                .andExpect(status().isOk()).andReturn();
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"surveyId\":" + survey + "}"))
+                .andExpect(status().isCreated()).andReturn();
         assertThat(r.getRequest().getSession(false)).isNull();
         long id = body(r).get("id").asLong();
         assertThat(campaigns.findById(id).orElseThrow().getOwnerSub()).isEqualTo("api:faas");
@@ -189,8 +187,8 @@ class RecipientListApiTest {
                 .get("id").asLong();
         long creatorList = body(mvc.perform(post("/api/recipient-lists").with(CREATOR).with(csrf()).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"name\":\"carol's\",\"members\":[\"c@example.com\"]}")).andReturn()).get("id").asLong();
-        long id = body(mvc.perform(post("/api/campaigns").with(bearer(TOKEN)).contentType(MediaType.APPLICATION_JSON).content(CAMPAIGN))
-                .andReturn()).get("id").asLong();
+        var api = new com.example.questionnaire.support.ApiHelper(mvc, json);
+        long id = api.lunchCampaign(bearer(TOKEN), null).get("id").asLong();
 
         // Someone else's list is a 404, and nothing is sent.
         mvc.perform(post("/api/campaigns/" + id + "/invites").with(bearer(TOKEN)).contentType(MediaType.APPLICATION_JSON)
@@ -206,8 +204,7 @@ class RecipientListApiTest {
 
         // People are always named as themselves, whatever "from" says.
         SMTP.clear();
-        long mine = body(mvc.perform(post("/api/campaigns").with(CREATOR).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(CAMPAIGN))
-                .andReturn()).get("id").asLong();
+        long mine = api.lunchCampaign(CREATOR, null).get("id").asLong();
         mvc.perform(post("/api/campaigns/" + mine + "/invites").with(CREATOR).with(csrf()).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"listIds\":[" + creatorList + "],\"from\":\"Someone Else\"}")).andExpect(status().isOk());
         assertThat(SMTP.messages().get(0).data()).contains("carol invited you").doesNotContain("Someone Else");

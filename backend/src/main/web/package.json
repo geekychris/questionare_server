@@ -1,0 +1,16 @@
+{
+  "name": "questionnaire-web-modules",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Tests for the survey builder and respondent ES modules served from src/main/resources (no build step: the modules are served as they are).",
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "screenshots": "node screenshots/capture.mjs"
+  },
+  "devDependencies": {
+    "jsdom": "^26.1.0",
+    "playwright": "^1.65.2",
+    "vitest": "^3.2.4"
+  }
+}

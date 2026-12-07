@@ -1,7 +1,9 @@
 package com.example.questionnaire.webhook;
 
 import com.example.questionnaire.repository.CampaignRepository;
-import com.example.questionnaire.repository.UserResponseRepository;
+import com.example.questionnaire.support.ApiHelper;
+import com.example.questionnaire.support.TestData;
+import org.springframework.jdbc.core.JdbcTemplate;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.HttpServer;
@@ -97,7 +99,7 @@ class WebhookApiTest {
     @Autowired
     CampaignRepository campaigns;
     @Autowired
-    UserResponseRepository responses;
+    JdbcTemplate jdbc;
     @Autowired
     WebhookDeliveryRepository deliveries;
 
@@ -122,16 +124,9 @@ class WebhookApiTest {
         return BEARER;
     }
 
-    static final String CAMPAIGN = """
-            {"title":"Lunch","description":"d","active":true,"questions":[
-              {"text":"Pizza?","type":"MULTIPLE_CHOICE","required":true,"orderIndex":1,"options":[{"text":"Yes"},{"text":"No"}]},
-              {"text":"Why?","type":"TEXT","required":false,"orderIndex":2,"options":[]}]}""";
-
     @BeforeEach
     void clean() {
-        deliveries.deleteAll();
-        responses.deleteAll();
-        campaigns.deleteAll();
+        TestData.clean(jdbc);
         RECEIVED.clear();
         REPLY.set(200);
     }
@@ -141,19 +136,14 @@ class WebhookApiTest {
     }
 
     long create(RequestPostProcessor who, String extra) throws Exception {
-        String content = extra == null ? CAMPAIGN : CAMPAIGN.substring(0, CAMPAIGN.length() - 1) + "," + extra + "}";
-        var req = post("/api/campaigns").with(who).contentType(MediaType.APPLICATION_JSON).content(content);
-        if (who != bearer()) req.with(csrf());
-        return body(mvc.perform(req).andExpect(status().isOk()).andReturn()).get("id").asLong();
+        return new ApiHelper(mvc, json).lunchCampaign(who, extra).get("id").asLong();
     }
 
     void answer(long id, RequestPostProcessor who) throws Exception {
+        ApiHelper api = new ApiHelper(mvc, json);
         JsonNode c = body(mvc.perform(get("/api/campaigns/" + id).with(bearer())).andReturn());
         String token = c.get("shareToken").asText();
-        JsonNode q = c.get("questions");
-        String submission = "{\"answers\":[{\"questionId\":" + q.get(0).get("id") + ",\"optionId\":" + q.get(0).get("options").get(0).get("id")
-                + "},{\"questionId\":" + q.get(1).get("id") + ",\"text\":\"tasty\"}]}";
-        var req = post("/r/" + token + "/responses").header("X-Respondent", "1").contentType(MediaType.APPLICATION_JSON).content(submission);
+        var req = TestData.submit(token, api.lunchAnswers(api.form(token, who), "tasty"));
         if (who != null) req.with(who);
         mvc.perform(req).andExpect(status().isCreated());
     }
@@ -189,7 +179,7 @@ class WebhookApiTest {
                 .content("{\"url\":\"\"}")).andExpect(status().isForbidden());
         // An edit of the campaign that doesn't mention the webhook keeps it.
         mvc.perform(put("/api/campaigns/" + id).with(CREATOR).with(csrf()).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"title\":\"Lunch 2\",\"active\":true}")).andExpect(jsonPath("$.webhookUrl").value("https://faas.example.org/fn/x"));
+                .content("{\"name\":\"Lunch 2\",\"active\":true}")).andExpect(jsonPath("$.webhookUrl").value("https://faas.example.org/fn/x"));
         mvc.perform(put("/api/campaigns/" + id + "/webhook").with(CREATOR).with(csrf()).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"url\":\"\"}")).andExpect(jsonPath("$.url").doesNotExist());
         assertThat(campaigns.findById(id).orElseThrow().getWebhookUrl()).isNull();
@@ -211,6 +201,15 @@ class WebhookApiTest {
         assertThat(b.get("campaign").get("id").asLong()).isEqualTo(id);
         assertThat(b.get("campaign").get("link").asText()).startsWith("https://survey.example.org/r/");
         assertThat(b.get("response").get("respondent").isNull()).isTrue();
+        // payload v2 is additive
+        assertThat(b.get("schemaVersion").asInt()).isEqualTo(2);
+        assertThat(b.get("survey").get("version").asInt()).isEqualTo(1);
+        assertThat(b.get("survey").get("id").asLong()).isPositive();
+        assertThat(b.get("campaign").get("title").asText()).isEqualTo("Lunch");
+        assertThat(b.get("answersByName").get("pizza").asText()).isEqualTo("yes");
+        assertThat(b.get("answersByName").get("why").asText()).isEqualTo("tasty");
+        assertThat(b.get("response").get("answers").get(0).get("machineName").asText()).isEqualTo("pizza");
+        assertThat(b.get("response").get("answers").get(0).get("qid").asText()).isEqualTo("pizza");
         JsonNode answers = b.get("response").get("answers");
         assertThat(answers).hasSize(2);
         assertThat(answers.get(0).get("question").asText()).isEqualTo("Pizza?");
@@ -229,12 +228,11 @@ class WebhookApiTest {
     @Test
     void largePayloadIsQueued() throws Exception {
         long id = create(bearer(), "\"webhookUrl\":\"" + hookUrl() + "\"");
+        ApiHelper api = new ApiHelper(mvc, json);
         JsonNode c = body(mvc.perform(get("/api/campaigns/" + id).with(bearer())).andReturn());
-        JsonNode q = c.get("questions");
         String text = "x".repeat(1900);
-        mvc.perform(post("/r/" + c.get("shareToken").asText() + "/responses").header("X-Respondent", "1").contentType(MediaType.APPLICATION_JSON)
-                .content("{\"answers\":[{\"questionId\":" + q.get(0).get("id") + ",\"optionId\":" + q.get(0).get("options").get(0).get("id")
-                        + "},{\"questionId\":" + q.get(1).get("id") + ",\"text\":\"" + text + "\"}]}")).andExpect(status().isCreated());
+        mvc.perform(TestData.submit(c.get("shareToken").asText(), api.lunchAnswers(api.form(c.get("shareToken").asText()), text)))
+                .andExpect(status().isCreated());
         List<Received> got = await(() -> RECEIVED, l -> !l.isEmpty());
         assertThat(got).hasSize(1);
         assertThat(got.get(0).body()).contains(text);

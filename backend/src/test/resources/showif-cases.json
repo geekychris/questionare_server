@@ -1,0 +1,85 @@
+[
+  {"name": "no rules: everything visible",
+   "questions": [{"qid": "q1", "type": "SHORT_TEXT"}, {"qid": "q2", "type": "YES_NO"}],
+   "answers": {}, "visible": ["q1", "q2"], "errors": []},
+
+  {"name": "yes_no eq yes shows dependant",
+   "questions": [{"qid": "q2", "type": "YES_NO"}, {"qid": "q3", "type": "SHORT_TEXT", "showIf": {"qid": "q2", "op": "eq", "value": "yes"}}],
+   "answers": {"q2": "yes"}, "visible": ["q2", "q3"], "errors": []},
+
+  {"name": "yes_no eq yes hides dependant on no",
+   "questions": [{"qid": "q2", "type": "YES_NO"}, {"qid": "q3", "type": "SHORT_TEXT", "showIf": {"qid": "q2", "op": "eq", "value": "yes"}}],
+   "answers": {"q2": "no"}, "visible": ["q2"], "errors": []},
+
+  {"name": "missing answer hides an eq dependant",
+   "questions": [{"qid": "q2", "type": "YES_NO"}, {"qid": "q3", "type": "SHORT_TEXT", "showIf": {"qid": "q2", "op": "eq", "value": "yes"}}],
+   "answers": {}, "visible": ["q2"], "errors": []},
+
+  {"name": "neq shows when the answer differs",
+   "questions": [{"qid": "q1", "type": "SINGLE_CHOICE", "options": ["red", "blue"]}, {"qid": "q2", "type": "SHORT_TEXT", "showIf": {"qid": "q1", "op": "neq", "value": "red"}}],
+   "answers": {"q1": "blue"}, "visible": ["q1", "q2"], "errors": []},
+
+  {"name": "neq hides when the answer matches",
+   "questions": [{"qid": "q1", "type": "SINGLE_CHOICE", "options": ["red", "blue"]}, {"qid": "q2", "type": "SHORT_TEXT", "showIf": {"qid": "q1", "op": "neq", "value": "red"}}],
+   "answers": {"q1": "red"}, "visible": ["q1"], "errors": []},
+
+  {"name": "in matches one of several values",
+   "questions": [{"qid": "q1", "type": "SINGLE_CHOICE", "options": ["a", "b", "c"]}, {"qid": "q2", "type": "SHORT_TEXT", "showIf": {"qid": "q1", "op": "in", "value": ["a", "c"]}}],
+   "answers": {"q1": "c"}, "visible": ["q1", "q2"], "errors": []},
+
+  {"name": "in does not match another value",
+   "questions": [{"qid": "q1", "type": "SINGLE_CHOICE", "options": ["a", "b", "c"]}, {"qid": "q2", "type": "SHORT_TEXT", "showIf": {"qid": "q1", "op": "in", "value": ["a", "c"]}}],
+   "answers": {"q1": "b"}, "visible": ["q1"], "errors": []},
+
+  {"name": "multiple choice eq means contains",
+   "questions": [{"qid": "q1", "type": "MULTIPLE_CHOICE", "options": ["a", "b", "c"]}, {"qid": "q2", "type": "SHORT_TEXT", "showIf": {"qid": "q1", "op": "eq", "value": "b"}}],
+   "answers": {"q1": ["a", "b"]}, "visible": ["q1", "q2"], "errors": []},
+
+  {"name": "multiple choice without the value hides",
+   "questions": [{"qid": "q1", "type": "MULTIPLE_CHOICE", "options": ["a", "b", "c"]}, {"qid": "q2", "type": "SHORT_TEXT", "showIf": {"qid": "q1", "op": "eq", "value": "b"}}],
+   "answers": {"q1": ["a", "c"]}, "visible": ["q1"], "errors": []},
+
+  {"name": "answered shows once a text answer exists",
+   "questions": [{"qid": "q1", "type": "SHORT_TEXT"}, {"qid": "q2", "type": "SHORT_TEXT", "showIf": {"qid": "q1", "op": "answered"}}],
+   "answers": {"q1": "hello"}, "visible": ["q1", "q2"], "errors": []},
+
+  {"name": "answered hides on an empty answer",
+   "questions": [{"qid": "q1", "type": "SHORT_TEXT"}, {"qid": "q2", "type": "SHORT_TEXT", "showIf": {"qid": "q1", "op": "answered"}}],
+   "answers": {"q1": ""}, "visible": ["q1"], "errors": []},
+
+  {"name": "rating compares numerically as text",
+   "questions": [{"qid": "q1", "type": "RATING"}, {"qid": "q2", "type": "SHORT_TEXT", "showIf": {"qid": "q1", "op": "in", "value": ["1", "2"]}}],
+   "answers": {"q1": 2}, "visible": ["q1", "q2"], "errors": []},
+
+  {"name": "hidden parent hides the whole chain",
+   "questions": [{"qid": "q1", "type": "YES_NO"}, {"qid": "q2", "type": "YES_NO", "showIf": {"qid": "q1", "op": "eq", "value": "yes"}}, {"qid": "q3", "type": "SHORT_TEXT", "showIf": {"qid": "q2", "op": "eq", "value": "yes"}}],
+   "answers": {"q1": "no", "q2": "yes"}, "visible": ["q1"], "errors": []},
+
+  {"name": "forward reference is rejected",
+   "questions": [{"qid": "q1", "type": "SHORT_TEXT", "showIf": {"qid": "q2", "op": "answered"}}, {"qid": "q2", "type": "YES_NO"}],
+   "errors": [0]},
+
+  {"name": "self reference is rejected",
+   "questions": [{"qid": "q1", "type": "YES_NO", "showIf": {"qid": "q1", "op": "eq", "value": "yes"}}],
+   "errors": [0]},
+
+  {"name": "unknown parent is rejected",
+   "questions": [{"qid": "q1", "type": "SHORT_TEXT", "showIf": {"qid": "nope", "op": "answered"}}],
+   "errors": [0]},
+
+  {"name": "eq on a text question is rejected",
+   "questions": [{"qid": "q1", "type": "SHORT_TEXT"}, {"qid": "q2", "type": "SHORT_TEXT", "showIf": {"qid": "q1", "op": "eq", "value": "x"}}],
+   "errors": [1]},
+
+  {"name": "unknown operator is rejected",
+   "questions": [{"qid": "q1", "type": "YES_NO"}, {"qid": "q2", "type": "SHORT_TEXT", "showIf": {"qid": "q1", "op": "gt", "value": "1"}}],
+   "errors": [1]},
+
+  {"name": "yes_no value must be yes or no",
+   "questions": [{"qid": "q1", "type": "YES_NO"}, {"qid": "q2", "type": "SHORT_TEXT", "showIf": {"qid": "q1", "op": "eq", "value": "maybe"}}],
+   "errors": [1]},
+
+  {"name": "choice value must be an option",
+   "questions": [{"qid": "q1", "type": "SINGLE_CHOICE", "options": ["a", "b"]}, {"qid": "q2", "type": "SHORT_TEXT", "showIf": {"qid": "q1", "op": "eq", "value": "zzz"}}],
+   "errors": [1]}
+]

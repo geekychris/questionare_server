@@ -31,8 +31,11 @@ public class MailController {
     private final MailService mail;
     private final InviteService invites;
     private final RecipientListService lists;
+    private final com.example.questionnaire.service.CampaignService campaigns;
 
-    public MailController(MailService mail, InviteService invites, RecipientListService lists) {
+    public MailController(MailService mail, InviteService invites, RecipientListService lists,
+                          com.example.questionnaire.service.CampaignService campaigns) {
+        this.campaigns = campaigns;
         this.mail = mail;
         this.invites = invites;
         this.lists = lists;
@@ -73,9 +76,15 @@ public class MailController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "to must be a list of addresses or a string");
         }
         CurrentUser user = CurrentUser.from(auth);
-        if (req.listIds() != null && !req.listIds().isEmpty()) {
+        List<Long> listIds = req.listIds();
+        if (to.isEmpty() && (listIds == null || listIds.isEmpty())) {
+            // Nothing given: send to the campaign's own recipient list, if it has one.
+            Long own = campaigns.getCampaign(id, user).getRecipientListId();
+            listIds = own == null ? null : List.of(own);
+        }
+        if (listIds != null && !listIds.isEmpty()) {
             List<String> all = new ArrayList<>(to);
-            all.addAll(lists.addresses(req.listIds(), user));
+            all.addAll(lists.addresses(listIds, user));
             to = InviteService.splitAddresses(String.join("\n", all));
         }
         String inviter = user != null && user.id().startsWith(ApiTokenFilter.PREFIX) && req.from() != null && !req.from().isBlank()

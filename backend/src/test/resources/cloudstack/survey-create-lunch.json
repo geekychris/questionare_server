@@ -1,0 +1,4 @@
+{"title":"Lunch on Friday?","description":"","active":true,"requireLogin":false,"endDate":null,
+ "questions":[{"text":"Are you coming?","type":"MULTIPLE_CHOICE","required":true,"orderIndex":1,
+   "options":[{"text":"Yes","orderIndex":1},{"text":"No","orderIndex":2}]}],
+ "webhookUrl":null,"webhookEvents":null}

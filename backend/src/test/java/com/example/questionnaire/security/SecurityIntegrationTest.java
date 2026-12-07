@@ -1,7 +1,6 @@
 package com.example.questionnaire.security;
 
 import com.example.questionnaire.repository.CampaignRepository;
-import com.example.questionnaire.repository.UserResponseRepository;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
@@ -18,6 +17,7 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.not;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -46,7 +46,7 @@ class SecurityIntegrationTest {
     @Autowired
     CampaignRepository campaigns;
     @Autowired
-    UserResponseRepository responses;
+    org.springframework.jdbc.core.JdbcTemplate jdbc;
     @Autowired
     org.springframework.security.oauth2.client.registration.ClientRegistrationRepository registrations;
 
@@ -62,23 +62,16 @@ class SecurityIntegrationTest {
     static final RequestPostProcessor OTHER_CREATOR = user("pau_creator2", "dave", "creator");
     static final RequestPostProcessor RESPONDENT = user("pau_resp", "rita", "respondent");
 
-    static final String CAMPAIGN = """
-            {"title":"T","description":"d","active":true,"questions":[
-              {"text":"Pick","type":"MULTIPLE_CHOICE","required":true,"orderIndex":1,
-               "options":[{"text":"A","orderIndex":1},{"text":"B","orderIndex":2}]},
-              {"text":"Why","type":"TEXT","required":false,"orderIndex":2,"options":[]}]}""";
+    static final String CAMPAIGN = "{\"surveyId\":1}";
 
     @BeforeEach
     void clean() {
-        responses.deleteAll();
-        campaigns.deleteAll();
+        com.example.questionnaire.support.TestData.clean(jdbc);
     }
 
-    JsonNode create(RequestPostProcessor who, String body) throws Exception {
-        MvcResult r = mvc.perform(post("/api/campaigns").with(who).with(csrf())
-                        .contentType(MediaType.APPLICATION_JSON).content(body))
-                .andExpect(status().isOk()).andReturn();
-        return json.readTree(r.getResponse().getContentAsString());
+    /** A published lunch survey and a campaign for it, created as {@code who}. */
+    JsonNode create(RequestPostProcessor who, String ignored) throws Exception {
+        return new com.example.questionnaire.support.ApiHelper(mvc, json).lunchCampaign(who, null);
     }
 
     // --- authentication entry points -------------------------------------------------------
@@ -87,7 +80,7 @@ class SecurityIntegrationTest {
     void browserWithoutSessionIsRedirectedToTheProvider() throws Exception {
         mvc.perform(get("/")).andExpect(status().isFound())
                 .andExpect(redirectedUrl("http://localhost/oauth2/authorization/oidc"));
-        mvc.perform(get("/campaigns/edit")).andExpect(status().isFound())
+        mvc.perform(get("/campaigns")).andExpect(status().isFound())
                 .andExpect(redirectedUrl("http://localhost/oauth2/authorization/oidc"));
     }
 
@@ -170,10 +163,12 @@ class SecurityIntegrationTest {
                 .andExpect(status().isOk()).andReturn();
         JsonNode t = json.readTree(r.getResponse().getContentAsString());
         assertThat(t.get("headerName").asText()).isEqualTo("X-CSRF-TOKEN");
+        long survey = new com.example.questionnaire.support.ApiHelper(mvc, json)
+                .publishedSurvey(ADMIN, com.example.questionnaire.support.ApiHelper.LUNCH);
         mvc.perform(post("/api/campaigns").with(ADMIN).session(session)
                         .header(t.get("headerName").asText(), t.get("token").asText())
-                        .contentType(MediaType.APPLICATION_JSON).content(CAMPAIGN))
-                .andExpect(status().isOk())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"surveyId\":" + survey + "}"))
+                .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.shareUrl", containsString("https://survey.example.test/r/")));
     }
 
@@ -220,20 +215,56 @@ class SecurityIntegrationTest {
 
     @Test
     void resultsAggregateAnswers() throws Exception {
+        var api = new com.example.questionnaire.support.ApiHelper(mvc, json);
         JsonNode c = create(ADMIN, CAMPAIGN);
         long id = c.get("id").asLong();
         String token = c.get("shareToken").asText();
-        long q1 = c.get("questions").get(0).get("id").asLong();
-        long optA = c.get("questions").get(0).get("options").get(0).get("id").asLong();
-        long q2 = c.get("questions").get(1).get("id").asLong();
-        mvc.perform(post("/r/" + token + "/responses").header("X-Respondent", "1")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"answers\":[{\"questionId\":" + q1 + ",\"optionId\":" + optA + "},"
-                                + "{\"questionId\":" + q2 + ",\"text\":\"because\"}]}"))
+        mvc.perform(com.example.questionnaire.support.TestData.submit(token, api.lunchAnswers(api.form(token), "because")))
                 .andExpect(status().isCreated());
         mvc.perform(get("/api/campaigns/" + id + "/results").with(ADMIN)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.submissions").value(1))
                 .andExpect(jsonPath("$.questions[0].options[0].count").value(1))
+                .andExpect(jsonPath("$.questions[0].machineName").value("pizza"))
                 .andExpect(jsonPath("$.questions[1].textAnswers", hasItem("because")));
+    }
+
+    // --- SURVEY-2: the builder, the survey API and the respondent surface
+
+    @Test
+    void builderAndSurveyApiNeedSignIn() throws Exception {
+        mvc.perform(get("/builder")).andExpect(status().isFound())
+                .andExpect(redirectedUrl("http://localhost/oauth2/authorization/oidc"));
+        mvc.perform(get("/builder/assets/builder.js")).andExpect(status().isFound());
+        mvc.perform(get("/api/surveys")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/surveys/1/schema")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/campaigns/1/export")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/builder").with(RESPONDENT)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/surveys").with(RESPONDENT)).andExpect(status().isForbidden());
+        mvc.perform(get("/builder").with(CREATOR)).andExpect(status().isOk())
+                .andExpect(content().string(containsString("/builder/assets/builder.js")));
+        mvc.perform(get("/builder/assets/builder.js").with(CREATOR)).andExpect(status().isOk());
+        mvc.perform(get("/builder/assets/nope.js").with(CREATOR)).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void surveyWritesNeedTheCsrfTokenForSessionsButNotForApiTokens() throws Exception {
+        mvc.perform(post("/api/surveys").with(CREATOR).contentType(MediaType.APPLICATION_JSON).content("{\"title\":\"x\"}"))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/api/surveys").with(CREATOR).with(csrf()).contentType(MediaType.APPLICATION_JSON).content("{\"title\":\"x\"}"))
+                .andExpect(status().isCreated());
+    }
+
+    @Test
+    void respondentSurfaceIsPublicAndDoesNotLeakTheOwner() throws Exception {
+        JsonNode c = create(CREATOR, CAMPAIGN);
+        String token = c.get("shareToken").asText();
+        mvc.perform(get("/r/" + token)).andExpect(status().isOk());
+        for (String asset : new String[]{"respond.js", "respond.css", "render.js", "showif.js"}) {
+            mvc.perform(get("/r/assets/" + asset)).andExpect(status().isOk());
+        }
+        mvc.perform(get("/r/" + token + "/form")).andExpect(status().isOk())
+                .andExpect(content().string(not(containsString("carol"))))
+                .andExpect(content().string(not(containsString("pau_creator"))))
+                .andExpect(content().string(not(containsString(token))));
     }
 }

@@ -106,6 +106,7 @@ public class InviteService {
             }
         }
         long ok = out.stream().filter(Result::sent).count();
+        campaigns.recordInvites(campaignId, (int) ok);
         log.info("campaign {} invites by {}: {} sent, {} not sent", campaignId, user.name(), ok, out.size() - ok);
         return out;
     }
