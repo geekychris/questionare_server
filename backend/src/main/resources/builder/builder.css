@@ -1,0 +1,53 @@
+:root { color-scheme: light dark; --fg: #1d2330; --bg: #f3f4f7; --card: #fff; --muted: #5b6475; --accent: #1f6feb; --line: rgba(127,127,127,.35); --err: #d1242f; --ok: #1a7f37; }
+@media (prefers-color-scheme: dark) { :root { --fg: #e6e9ef; --bg: #14171c; --card: #1d2128; --muted: #9aa3b2; --accent: #4c8dff; } }
+* { box-sizing: border-box; }
+body { margin: 0; font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--fg); background: var(--bg); }
+a { color: var(--accent); }
+.topbar { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; padding: .6rem 1rem; background: var(--card); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 5; }
+.topbar .spacer { flex: 1; }
+.topbar nav a { margin-right: .75rem; }
+.badge { display: inline-block; padding: .1rem .55rem; border-radius: 99px; font-size: .8rem; border: 1px solid var(--line); }
+.badge.published { color: var(--ok); border-color: var(--ok); }
+.savestate { color: var(--muted); font-size: .85rem; min-width: 8rem; }
+button, select, input, textarea { font: inherit; color: inherit; }
+button { padding: .4rem .8rem; border-radius: 6px; border: 1px solid var(--line); background: var(--card); cursor: pointer; }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+button:disabled { opacity: .5; cursor: not-allowed; }
+button.icon { padding: .2rem .5rem; }
+input[type=text], textarea, select { padding: .4rem .5rem; border-radius: 6px; border: 1px solid var(--line); background: var(--bg); width: 100%; }
+textarea { resize: vertical; }
+.layout { display: grid; gap: 1rem; padding: 1rem; grid-template-columns: minmax(0, 1fr); max-width: 1200px; margin: 0 auto; }
+@media (min-width: 980px) { .layout { grid-template-columns: minmax(0, 1fr) 420px; align-items: start; } }
+.editor, .previewpane { min-width: 0; }
+.previewpane { position: sticky; top: 4.5rem; }
+.previewpane h2 { font-size: 1rem; margin: 0 0 .5rem; color: var(--muted); }
+.phone { width: 390px; max-width: 100%; height: 640px; border: 10px solid #222; border-radius: 28px; background: #fff; display: block; margin: 0 auto; }
+.meta, .section, .q-card, .banner, .chooser { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: .8rem 1rem; margin-bottom: .8rem; }
+.meta label, .q-card label.field { display: block; font-size: .8rem; color: var(--muted); margin: .4rem 0 .15rem; }
+.meta input.title { font-size: 1.3rem; font-weight: 600; }
+.section > .sec-head { display: flex; gap: .5rem; align-items: center; margin-bottom: .5rem; }
+.section > .sec-head input { flex: 1; }
+.q-list { min-height: 2rem; }
+.q-card { position: relative; background: var(--bg); }
+.q-card.dragging { opacity: .4; }
+.q-head { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
+.handle { cursor: grab; user-select: none; padding: 0 .3rem; color: var(--muted); font-size: 1.2rem; }
+.qnum { color: var(--muted); }
+.q-head select { width: auto; }
+.q-actions { margin-left: auto; display: flex; gap: .25rem; }
+.q-body { margin-top: .4rem; }
+.chip { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .8rem; background: rgba(127,127,127,.15); border-radius: 4px; padding: .1rem .4rem; }
+.chip.locked::after { content: " 🔒"; }
+.opts { list-style: none; margin: .3rem 0; padding: 0; }
+.opts li { display: flex; gap: .3rem; margin-bottom: .25rem; align-items: center; }
+.opts li input[type=text] { flex: 1; }
+.showif { display: flex; gap: .4rem; flex-wrap: wrap; align-items: center; margin-top: .4rem; font-size: .9rem; }
+.showif select, .showif input { width: auto; }
+.field-error, .errors li { color: var(--err); font-size: .85rem; }
+.errors { margin: 0 0 .8rem; padding-left: 1.2rem; }
+.banner { border-color: var(--accent); }
+.chooser .tpl { display: block; width: 100%; text-align: left; margin: .4rem 0; padding: .7rem; }
+.chooser .tpl strong { display: block; }
+.readonly input, .readonly select, .readonly textarea { pointer-events: none; opacity: .8; }
+.add-row { display: flex; gap: .5rem; align-items: center; margin-top: .5rem; }
+.add-row select { width: auto; }
