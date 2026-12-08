@@ -70,9 +70,13 @@ The campaign webhook (`response.created`) sends `schemaVersion: 2`: `survey{id,k
 `response.answers[]` with `qid`, `machineName`, `optionValue`, `otherText`, and `answersByName`. Version 1
 fields are unchanged (additive).
 
-## LabelHive (ASSUMED format)
+## LabelHive
 
-Nothing in this repository specifies LabelHive's import API, so `format=labelhive` emits a **generic labeling
+**Live integration (recommended):** create the labelling job from the results page and get the labels back
+automatically: [LABELING.md](LABELING.md). It uses LabelHive's REST API (bulk import by external id, results), not this file.
+
+**File format (ASSUMED):** `format=labelhive` is a generic task file for tools that load files. It is not LabelHive's REST
+shape, which the live integration above speaks. It emits a **generic labeling
 task**, one JSON object per line per free-text answer:
 
 ```json

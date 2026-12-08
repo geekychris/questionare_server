@@ -101,3 +101,25 @@ Long format: one row per answer (per picked option for multiple choice). Key: `r
 | `value` | `varchar` | may-contain-pii | The answer as text (free text can contain personal data) |
 | `value_number` | `double` | none | Numeric answer (rating, NPS), else null |
 | `value_choice` | `varchar` | none | Picked option's value code, else null; one row per picked option |
+
+## response_labels
+
+One row per labelled answer. SELECT ... FROM responses r JOIN response_labels l ON l.response_id = r.response_id. Key: `response_id, question, labeling_run_id`.
+
+| column | type | pii | description |
+|---|---|---|---|
+| `response_id` | `varchar` | none | Response id; joins to responses.response_id and answers.response_id |
+| `question` | `varchar` | none | Machine name of the labelled question (answers.question) |
+| `labeling_run_id` | `bigint` | none | Labelling run (one LabelHive job) that produced the label |
+| `campaign_id` | `bigint` | none | Campaign id |
+| `survey_id` | `bigint` | none | Survey id |
+| `template_type` | `varchar` | none | LabelHive template: MULTIPLE_CHOICE, SPAN_ANNOTATION or FREE_TEXT |
+| `label` | `varchar` | may-contain-pii | Consensus label: the choice, comma-joined choices, the spans as JSON, or the written summary |
+| `label_json` | `varchar` | may-contain-pii | The consensus answer as JSON, as LabelHive returned it |
+| `agreement` | `double` | none | Mean pairwise agreement of the workers on this item, 0 to 1; null with fewer than two judgments |
+| `n_judgments` | `integer` | none | Judgments the label is based on |
+| `is_gold` | `boolean` | none | The item was a gold (known-answer) item |
+| `gold_correct` | `boolean` | none | For a gold item: the consensus matched the known answer; else null |
+| `status` | `varchar` | none | PARTIAL (job still running) or FINAL (job completed) |
+| `labeled_at` | `timestamp(6) with time zone` | none | When the label was last updated here |
+| `row_hash` | `varchar` | none | Hash of the row, so unchanged rows are not rewritten |

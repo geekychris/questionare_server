@@ -90,6 +90,15 @@ public class Pseudonymizer {
         return hash("c" + campaignId + ":u" + sub);
     }
 
+    /**
+     * Pseudonymous id of one answer for LabelHive: {@code lbl-} plus HMAC of campaign, submission and question. Scoped
+     * per campaign and question, so LabelHive can neither link two answers of one person nor a person across campaigns.
+     * The mapping back to the submission exists only in this app.
+     */
+    public String item(long campaignId, String submissionId, String question) {
+        return "lbl-" + hash("c" + campaignId + ":s" + submissionId + ":q" + question).substring(2);
+    }
+
     private String hash(String input) {
         if (salt.length == 0) {
             throw new IllegalStateException("pseudonym salt is not configured");

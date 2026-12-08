@@ -17,6 +17,7 @@ tags:
   - name: admin
   - name: export
   - name: recipient-lists
+  - name: labeling
 paths:
   /api/surveys:
     get: {tags: [surveys], summary: 'Surveys you may see (admin sees all)', responses: {'200': {description: list}}}
@@ -92,6 +93,26 @@ paths:
         - {name: limit, in: query, schema: {type: integer, default: 0}, description: submissions per page (0 = server default)}
         - {name: field, in: query, schema: {type: string}, description: labelhive only; machine name of the question to label}
       responses: {'200': {description: rows, headers: {X-Next-Cursor: {schema: {type: string}}}}}
+  /api/campaigns/{id}/labeling-runs:
+    parameters: [{name: id, in: path, required: true, schema: {type: integer, format: int64}}]
+    post:
+      tags: [labeling]
+      summary: 'Label text answers in LabelHive: one job (one run) per question (SURVEY-5, docs/LABELING.md)'
+      description: 'Owner or admin only. Needs app.labelhive.enabled, a LabelHive service token and the pseudonym salt. Only the answer text (scrubbed of email and phone numbers unless redact=false) and the question text go out, under a pseudonymous item id. attributeKeys is the owner opt-in: recipient attribute keys to send, only for campaigns that carry attributes; email, name and recipient id are never sent.'
+      requestBody: {content: {application/json: {schema: {type: object, required: [questions, preset], properties: {questions: {type: array, items: {type: string}, description: machine names of text questions}, preset: {type: string, enum: [SENTIMENT, TOPIC, SPAN, SUMMARY]}, labels: {type: array, items: {type: string}, description: 'topics (TOPIC, at least two) or what to highlight (SPAN)'}, instructions: {type: string}, judgmentsPerItem: {type: integer, default: 3, minimum: 1, maximum: 20}, gold: {type: array, items: {type: object, required: [answer], properties: {submissionId: {type: string}, text: {type: string}, answer: {type: object, description: "LabelHive answer shape, e.g. {choice: positive}"}}}}, redact: {type: boolean, default: true}, attributeKeys: {type: array, items: {type: string}}}}}}}
+      responses: {'200': {description: 'LabelingRun[] (state RUNNING, or FAILED with lastError: retry it)'}, '400': {description: refused (integration off, bad question, no answers, identity attribute key)'}, '404': {description: not your campaign}}
+    get: {tags: [labeling], summary: 'Runs of the campaign, newest first', responses: {'200': {description: 'LabelingRun[]'}}}
+  /api/campaigns/{id}/labels:
+    get: {tags: [labeling], summary: 'Answers with their labels, by question machine name: {question: [{submissionId, text, label, agreement, status, gold, goldCorrect}]}', responses: {'200': {description: labeled answers}}}
+  /api/labeling-runs/{runId}:
+    parameters: [{name: runId, in: path, required: true, schema: {type: integer, format: int64}}]
+    get: {tags: [labeling], summary: 'One run: state DRAFT|PUSHING|RUNNING|COMPLETED|FAILED, counts, meanAgreement, goldAccuracy, lastError, the recorded attribute opt-in', responses: {'200': {description: LabelingRun}}}
+  /api/labeling-runs/{runId}/pull:
+    post: {tags: [labeling], summary: 'Pull the labels now (PARTIAL until the LabelHive job completes, then FINAL); the app also polls every 60 s', parameters: [{name: runId, in: path, required: true, schema: {type: integer}}], responses: {'200': {description: LabelingRun}, '502': {description: LabelHive unreachable or refused}}}
+  /api/labeling-runs/{runId}/retry:
+    post: {tags: [labeling], summary: 'Re-push a FAILED run (idempotent: no duplicate items)', parameters: [{name: runId, in: path, required: true, schema: {type: integer}}], responses: {'200': {description: LabelingRun}}}
+  /api/labeling-runs/{runId}/push-new:
+    post: {tags: [labeling], summary: 'Send only the answers not yet sent (new answers; recipients who opted out or are suppressed are skipped). Allowed in FAILED, RUNNING and COMPLETED; a COMPLETED run with new answers goes back to RUNNING', parameters: [{name: runId, in: path, required: true, schema: {type: integer}}], responses: {'200': {description: LabelingRun}, '409': {description: the run is being sent (PUSHING)}}}
   /api/campaigns/{id}/download:
     get:
       tags: [export]

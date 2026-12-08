@@ -22,12 +22,20 @@ public class WarehouseScheduler {
     private final WarehouseProperties props;
     private final DimensionSync dimensions;
     private final ResponseSink sink;
+    private final LabelSink labelSink;
     private final LakeWriter lake;
     private final AtomicBoolean running = new AtomicBoolean();
     private volatile boolean schemaReady;
     private volatile String lastError;
 
     public WarehouseScheduler(WarehouseProperties props, DimensionSync dimensions, ResponseSink sink, Pseudonymizer pseudonyms) {
+        this(props, dimensions, sink, pseudonyms, null);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public WarehouseScheduler(WarehouseProperties props, DimensionSync dimensions, ResponseSink sink, Pseudonymizer pseudonyms,
+                              LabelSink labelSink) {
+        this.labelSink = labelSink;
         this.props = props;
         this.dimensions = dimensions;
         this.sink = sink;
@@ -58,6 +66,9 @@ public class WarehouseScheduler {
             }
             dimensions.sync(writer);
             sink.drain(writer, 20);
+            if (labelSink != null) {
+                labelSink.sync(writer);
+            }
             lastError = null;
             return true;
         } catch (RuntimeException e) {

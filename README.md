@@ -18,7 +18,7 @@ share link, and read or export the results.
 
 The builder is at `/builder` ([docs/BUILDER.md](docs/BUILDER.md)). Exports for a
 warehouse, big-data tools and LabelHive: [docs/EXPORT.md](docs/EXPORT.md), with a
-working labeling example in [docs/examples/labeling](docs/examples/labeling/README.md).
+working labeling example in [docs/examples/labeling](docs/examples/labeling/README.md). To label answers in LabelHive from the results page and get the labels back (per response and in the warehouse as `response_labels`): [docs/LABELING.md](docs/LABELING.md).
 Upgrading an existing database: [docs/MIGRATION.md](docs/MIGRATION.md).
 
 - **Admin UI** (Vaadin, served by the backend at `/`): Surveys, Campaigns and

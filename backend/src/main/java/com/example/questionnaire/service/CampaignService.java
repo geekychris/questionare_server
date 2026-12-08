@@ -473,6 +473,12 @@ public class CampaignService {
         return c;
     }
 
+    /** A campaign without an access check, for the app's own background work (never for a request). */
+    @Transactional(readOnly = true)
+    public Campaign loadUnchecked(Long id) {
+        return campaignRepository.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Campaign not found"));
+    }
+
     public String shareUrl(String token) {
         if (token == null) {
             return null;

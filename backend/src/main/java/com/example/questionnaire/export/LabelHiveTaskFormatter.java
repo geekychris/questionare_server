@@ -6,7 +6,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Turns one free-text answer into a labeling task. ASSUMPTION: nothing in this repository or its
+ * Turns one free-text answer into a labeling task for the file export. The live integration (SURVEY-5, package
+ * {@code labelhive}, docs/LABELING.md) does not use this: it speaks LabelHive's REST API. ASSUMPTION for this file format: nothing in this repository or its
  * tickets specifies LabelHive's import API, so this emits a generic task record (one JSON object per
  * line: {@code id}, {@code source}, {@code data}, {@code label_schema}, {@code metadata}). If LabelHive
  * expects another shape, change only this class (docs/EXPORT.md).
