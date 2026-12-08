@@ -43,6 +43,8 @@ class TrinoWarehouseIT extends EventsFlowBase {
 
     @Autowired DimensionSync dims;
     @Autowired ResponseSink sink;
+    @Autowired LabelSink labelSink;
+    @Autowired com.example.questionnaire.labelhive.ResponseLabelRepository labelRepository;
 
     @BeforeAll
     static void stackIsUp() {
@@ -95,7 +97,7 @@ class TrinoWarehouseIT extends EventsFlowBase {
         props.setSchema(schemaName);
         props.setLagSeconds(0);
         LakeWriter lake = new TrinoLakeWriter(new TrinoClient(props), props, WarehouseTables.MIGRATIONS);
-        WarehouseScheduler scheduler = new WarehouseScheduler(props, dims, sink, null);
+        WarehouseScheduler scheduler = new WarehouseScheduler(props, dims, sink, null, labelSink);
 
         // Survey v1: campaign A (4 people, 3 answer) and campaign B (2 people, 2 answer).
         long survey = api.publishedSurvey(CREATOR, NPS_SURVEY);
@@ -158,6 +160,70 @@ class TrinoWarehouseIT extends EventsFlowBase {
 
         // the rest of the documented queries parse and run
         query(docQuery("free-text-for-labeling.sql"));
+    }
+
+    /**
+     * SURVEY-5: labels written by the sink join to responses on response_id in real Trino, carry agreement and the gold flag,
+     * and writing them again adds no rows. A warehouse created before SURVEY-5 (version 1) also upgrades.
+     */
+    @Test
+    void labelsJoinToResponsesOnResponseIdAndRewritingAddsNoRows() throws Exception {
+        WarehouseProperties props = new WarehouseProperties();
+        props.setUrl(URL);
+        props.setUser("it");
+        props.setSchema(schemaName + "_lbl");
+        props.setLagSeconds(0);
+        TrinoClient trino = new TrinoClient(props);
+        // a v1 warehouse: the tables exist without response_labels and the version table says 1
+        new TrinoLakeWriter(trino, props, List.of()).ensureSchema();
+        trino.execute("DROP TABLE iceberg." + props.getSchema() + ".response_labels");
+        trino.execute("DELETE FROM iceberg." + props.getSchema() + ".warehouse_schema_version WHERE version = 2");
+        LakeWriter lake = new TrinoLakeWriter(trino, props, WarehouseTables.MIGRATIONS);   // upgrades to v2
+        WarehouseScheduler scheduler = new WarehouseScheduler(props, dims, sink, null, labelSink);
+
+        JsonNode c = campaign(CREATOR, null);
+        String token = c.get("shareToken").asText();
+        submitOpen(token, "Great lunch");
+        submitOpen(token, "Too cold");
+        long campaignId = c.get("id").asLong();
+        List<String> ids = jdbc.queryForList("select distinct submission_id from user_responses where campaign_id = ?", String.class, campaignId);
+        assertThat(ids).hasSize(2);
+        String[] text = {"Great lunch", "Too cold"};
+        String[] label = {"positive", "negative"};
+        for (int i = 0; i < 2; i++) {
+            String sid = jdbc.queryForObject("select submission_id from user_responses where text_response = ? and campaign_id = ?", String.class, text[i], campaignId);
+            var l = new com.example.questionnaire.labelhive.ResponseLabel();
+            l.setRunId(7L);
+            l.setCampaignId(campaignId);
+            l.setSubmissionId(sid);
+            l.setQuestion("why");
+            l.setTemplateType("MULTIPLE_CHOICE");
+            l.setLabelText(label[i]);
+            l.setLabelJson("{\"choice\":\"" + label[i] + "\"}");
+            l.setAgreement(i == 0 ? 1.0 : 0.67);
+            l.setJudgments(3);
+            l.setGold(i == 0);
+            l.setGoldCorrect(i == 0 ? Boolean.TRUE : null);
+            l.setStatus(com.example.questionnaire.labelhive.ResponseLabel.Status.FINAL);
+            labelRepository.save(l);
+        }
+
+        assertThat(scheduler.runOnce(lake)).isTrue();
+        String t = "iceberg." + props.getSchema() + ".";
+        List<Map<String, Object>> joined = query("SELECT r.response_id, l.label, l.agreement, l.is_gold, l.gold_correct, l.status, a.value AS text FROM " + t
+                + "responses r JOIN " + t + "response_labels l ON l.response_id = r.response_id JOIN " + t
+                + "answers a ON a.response_id = r.response_id AND a.question = l.question ORDER BY l.label DESC");
+        assertThat(joined).hasSize(2);
+        assertThat(joined.get(0)).containsEntry("label", "positive").containsEntry("text", "Great lunch").containsEntry("is_gold", true).containsEntry("gold_correct", true)
+                .containsEntry("status", "FINAL");
+        assertThat(((Number) joined.get(0).get("agreement")).doubleValue()).isEqualTo(1.0);
+        assertThat(joined.get(1)).containsEntry("label", "negative").containsEntry("text", "Too cold").containsEntry("is_gold", false);
+
+        // re-running the sink, even with the sync marker lost, duplicates nothing
+        for (var l : labelRepository.findAll()) { l.setWarehouseSyncedAt(null); labelRepository.save(l); }
+        assertThat(scheduler.runOnce(lake)).isTrue();
+        assertThat(((Number) query("SELECT count(*) AS n FROM " + t + "response_labels").get(0).get("n")).longValue()).isEqualTo(2);
+        assertThat(((Number) query("SELECT count(*) AS n FROM " + t + "warehouse_schema_version WHERE version = 2").get(0).get("n")).longValue()).isEqualTo(1);
     }
 
     /** A campaign on {@code survey} sent to the people in {@code csv}; returns its id. */

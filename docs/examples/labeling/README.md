@@ -10,6 +10,8 @@ A small, synthetic, working example (60 responses, no real people).
 | `gold-labels.csv` | the sentiment (and topic) a person would give each free-text answer, for checking a labeler |
 | `recipients.csv` | the 60 people as a recipient list: `name,email,segment,role` (synthetic `example.test` addresses) |
 | `labelhive-tasks-with-attributes.jsonl` | the same tasks when the dataset is sent as a campaign to `recipients.csv` with "carry attributes" on: each task has `data.attributes` |
+| `recorded-run.md` | a recorded run of the API calls behind the "Label with LabelHive" dialog, against a stand-in LabelHive (no screenshots could be taken in the build sandbox) |
+| `labeled-problems.csv` | the result of the live LabelHive flow below: each "problems" answer with its sentiment label |
 | `labelhive-tasks.jsonl` | what `export?format=labelhive` returns for the survey (ids normalised) |
 
 ## Run it
@@ -24,7 +26,8 @@ browser would, and writes `labeling-out/{responses.csv,labelhive-tasks.jsonl,sch
 
 ## Then label
 
-Load `labelhive-tasks.jsonl` into LabelHive (format is an **assumption**, see ../../EXPORT.md). Compare its
+Either send the answers to LabelHive live (next section), or load `labelhive-tasks.jsonl` into a tool that reads files (the file format
+is an **assumption**, see ../../EXPORT.md). Compare its
 labels with `gold-labels.csv` (`row` is the line number in `responses.jsonl`, 0-based) and join them to the
 warehouse table with `data.submission_id` and `data.field`.
 
@@ -45,3 +48,12 @@ Each person answers at their link (`LabelingExampleTest` does it for all 60). Th
 (`r-<id>`), `attr_role` and `attr_segment`, and every LabelHive task has `data.attributes` such as
 `{"segment":"free","role":"admin"}`, so a labeler can be checked per segment. The email never leaves the app.
 With API tokens the API calls need the CSRF header only for browser sessions, as everywhere else.
+
+## Label it in LabelHive (live)
+
+With LabelHive running and the survey app configured ([../../LABELING.md](../../LABELING.md)): open the campaign's results, **Label with
+LabelHive…**, pick the `problems` question, **Sentiment**, 3 judgments, and two gold lines such as
+`The team plan is too expensive for what it does. => negative`. Labellers work in LabelHive; the app pulls the result every minute.
+`labeled-problems.csv` shows the outcome for this dataset (35 answers, consensus equal to `gold-labels.csv`).
+`LabelingExampleTest.labelingTheExampleInLabelHiveGivesTheDocumentedLabels` drives exactly this against a fake LabelHive and checks
+the file, and that nothing but the answer text and the question was sent.

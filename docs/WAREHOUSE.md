@@ -92,6 +92,7 @@ classes are generated into [contract/warehouse-tables.md](contract/warehouse-tab
 | `campaigns` | campaign | app database |
 | `recipients` | recipient of a personal-link campaign: pseudonym, status, invited/responded times, reminders, `attributes` map — **no email, no name** | app database |
 | `responses` | response, at its latest revision (`revision`, `last_event_id`) | events |
+| `response_labels` | label LabelHive's workers agreed on for one answer (SURVEY-5, schema migration v2): `response_id, question, labeling_run_id, label, label_json, agreement, n_judgments, is_gold, gold_correct, status` — join to `responses` on `response_id`; see [LABELING.md](LABELING.md) | app database (pulled from LabelHive), `MERGE` on the key |
 | `answers` | answer (one per picked option): `response_id, campaign_id, survey_id, survey_version, question, question_type, value, value_number, value_choice` | events |
 
 How the sink stays **incremental and idempotent**:
@@ -127,6 +128,15 @@ SELECT element_at(r.attributes, 'segment') AS segment, count(*) AS responses,
        round(100.0 * (count_if(a.value_number >= 9) - count_if(a.value_number <= 6)) / count(*), 1) AS nps
 FROM iceberg.surveys.responses r JOIN iceberg.surveys.answers a ON a.response_id = r.response_id AND a.question = 'nps'
 GROUP BY 1 ORDER BY 1;
+```
+
+Labels from LabelHive ([LABELING.md](LABELING.md)):
+
+```sql
+SELECT r.response_id, a.value AS answer, l.label, l.agreement, l.is_gold
+FROM iceberg.surveys.responses r
+JOIN iceberg.surveys.response_labels l ON l.response_id = r.response_id
+JOIN iceberg.surveys.answers a ON a.response_id = r.response_id AND a.question = l.question;
 ```
 
 Commit history of a table (Nessie/Iceberg): `SELECT * FROM iceberg.surveys."responses$snapshots"`.

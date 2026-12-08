@@ -52,7 +52,8 @@ public class TrinoLakeWriter implements LakeWriter {
         }
         for (Migration m : migrations.stream().sorted(java.util.Comparator.comparingInt(Migration::version)).toList()) {
             if (m.version() > applied) {
-                m.statements().forEach(sql::execute);
+                String schema = props.getCatalog() + "." + props.getSchema();
+                m.statements().forEach(st -> sql.execute(st.replace(WarehouseTables.SCHEMA_PLACEHOLDER, schema)));
                 recordVersion(m.version());
             }
         }
@@ -63,8 +64,7 @@ public class TrinoLakeWriter implements LakeWriter {
     }
 
     String createTable(Table t) {
-        String cols = t.columns().stream().map(c -> c.name() + " " + c.type()).collect(Collectors.joining(", "));
-        return "CREATE TABLE IF NOT EXISTS " + props.table(t.name()) + " (" + cols + ") WITH (format = 'PARQUET')";
+        return WarehouseTables.createTableSql(t, props.table(t.name()));
     }
 
     // ---- dimensions

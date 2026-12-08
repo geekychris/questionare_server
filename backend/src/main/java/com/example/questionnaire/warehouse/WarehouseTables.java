@@ -110,8 +110,40 @@ public final class WarehouseTables {
             c("value_choice", "varchar", "Picked option's value code, else null; one row per picked option")),
             "Long format: one row per answer (per picked option for multiple choice).");
 
-    public static final List<Table> ALL = List.of(SURVEYS, QUESTIONS, CAMPAIGNS, RECIPIENTS, RESPONSES, ANSWERS);
+    /** SURVEY-5: labels LabelHive's workers agreed on, one row per labelled answer. Join to responses on response_id. */
+    public static final Table RESPONSE_LABELS = new Table("response_labels", List.of("response_id", "question", "labeling_run_id"), List.of(
+            c("response_id", "varchar", "Response id; joins to responses.response_id and answers.response_id"),
+            c("question", "varchar", "Machine name of the labelled question (answers.question)"),
+            c("labeling_run_id", "bigint", "Labelling run (one LabelHive job) that produced the label"),
+            c("campaign_id", "bigint", "Campaign id"),
+            c("survey_id", "bigint", "Survey id"),
+            c("template_type", "varchar", "LabelHive template: MULTIPLE_CHOICE, SPAN_ANNOTATION or FREE_TEXT"),
+            c("label", "varchar", "may-contain-pii", "Consensus label: the choice, comma-joined choices, the spans as JSON, or the written summary"),
+            c("label_json", "varchar", "may-contain-pii", "The consensus answer as JSON, as LabelHive returned it"),
+            c("agreement", "double", "Mean pairwise agreement of the workers on this item, 0 to 1; null with fewer than two judgments"),
+            c("n_judgments", "integer", "Judgments the label is based on"),
+            c("is_gold", "boolean", "The item was a gold (known-answer) item"),
+            c("gold_correct", "boolean", "For a gold item: the consensus matched the known answer; else null"),
+            c("status", "varchar", "PARTIAL (job still running) or FINAL (job completed)"),
+            c("labeled_at", TSTZ, "When the label was last updated here"),
+            c("row_hash", "varchar", "Hash of the row, so unchanged rows are not rewritten")),
+            "One row per labelled answer. SELECT ... FROM responses r JOIN response_labels l ON l.response_id = r.response_id.");
 
-    /** Migrations after v1 (the tables above). Empty so far: the mechanism is covered by tests. */
-    public static final List<Migration> MIGRATIONS = List.of();
+    public static final List<Table> ALL = List.of(SURVEYS, QUESTIONS, CAMPAIGNS, RECIPIENTS, RESPONSES, ANSWERS, RESPONSE_LABELS);
+
+    /** The CREATE TABLE statement of a table; {@code qualified} is its catalog.schema.name. */
+    public static String createTableSql(Table t, String qualified) {
+        String cols = t.columns().stream().map(col -> col.name() + " " + col.type()).collect(java.util.stream.Collectors.joining(", "));
+        return "CREATE TABLE IF NOT EXISTS " + qualified + " (" + cols + ") WITH (format = 'PARQUET')";
+    }
+
+    /** Placeholder for catalog.schema in a migration statement; the writer fills it in. */
+    public static final String SCHEMA_PLACEHOLDER = "{schema}";
+
+    /**
+     * Migrations after v1. v2 adds response_labels (a warehouse created before SURVEY-5 has no such table). A fresh
+     * warehouse creates every table in ALL at v1, so v2's IF NOT EXISTS is then a no-op.
+     */
+    public static final List<Migration> MIGRATIONS = List.of(
+            new Migration(2, List.of(createTableSql(RESPONSE_LABELS, SCHEMA_PLACEHOLDER + ".response_labels"))));
 }

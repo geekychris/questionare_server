@@ -32,7 +32,7 @@ Survey ──publish──▶ version ──▶ Campaign ◀── Recipient lis
      `name,email,link` for sending from your own mailer (fresh tokens each time; earlier ones keep working).
    * *Tracking & delivery log*: counts (people, invited, started, answered, opted out, failed, response rate) and
      one log row per email (status, tries, a sanitised error; never a link).
-4. Results show the response rate; exports and the LabelHive feed are in [EXPORT.md](EXPORT.md).
+4. Results show the response rate; exports and the LabelHive file feed are in [EXPORT.md](EXPORT.md); labelling answers in LabelHive and getting the labels back is [LABELING.md](LABELING.md).
 
 Options per campaign:
 

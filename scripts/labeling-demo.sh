@@ -2,7 +2,8 @@
 # Runs the labeling example against a running server: imports the survey, replays the 60 example
 # responses, and writes the LabelHive tasks and the warehouse CSV to ./labeling-out/.
 #   API_TOKEN=secret scripts/labeling-demo.sh [http://localhost:8080]
-# Needs curl, jq and python3. See docs/examples/labeling/README.md.
+# The server must accept 60 quick submissions from one address: start it with RESPONDENT_BOT_CHECK=false
+# RESPONDENT_SUBMITS_PER_HOUR=1000 (demo only). Needs curl, jq and python3. See docs/examples/labeling/README.md.
 set -euo pipefail
 BASE="${1:-http://localhost:8080}"
 DIR="$(cd "$(dirname "$0")/../docs/examples/labeling" && pwd)"
@@ -15,6 +16,8 @@ curl -fsS "${AUTH[@]}" -X PUT "$BASE/api/surveys/$SURVEY/draft" -d @"$DIR/survey
 curl -fsS "${AUTH[@]}" -X POST "$BASE/api/surveys/$SURVEY/publish" >/dev/null
 CAMPAIGN=$(curl -fsS "${AUTH[@]}" -X POST "$BASE/api/campaigns" -d "{\"surveyId\":$SURVEY,\"name\":\"Labeling example\"}")
 CID=$(jq -r .id <<<"$CAMPAIGN"); TOKEN=$(jq -r .shareToken <<<"$CAMPAIGN")
+# the anonymous link is off for a new campaign; the example answers through it
+curl -fsS "${AUTH[@]}" -X PUT "$BASE/api/campaigns/$CID" -d '{"openLinkEnabled":true}' >/dev/null
 FORM=$(curl -fsS "$BASE/r/$TOKEN/form")
 
 # turn one dataset row (answers by machine name) into the submission body

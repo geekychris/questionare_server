@@ -3,18 +3,13 @@ package com.example.questionnaire.examples;
 import com.example.questionnaire.support.ApiHelper;
 import com.example.questionnaire.support.TestData;
 import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
-import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 import java.nio.charset.StandardCharsets;
@@ -34,18 +29,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * example responses through the public respondent API, export, and get the checked-in LabelHive tasks.
  * Run with {@code -Dexample.update=true} to rewrite labelhive-tasks.jsonl after changing the dataset.
  */
-@SpringBootTest
-@AutoConfigureMockMvc
-class LabelingExampleTest {
+class LabelingExampleTest extends com.example.questionnaire.labelhive.LabelingFlowBase {
 
     static final Path DIR = Path.of("..", "docs", "examples", "labeling");
 
     @Autowired
-    MockMvc mvc;
-    @Autowired
-    ObjectMapper json;
-    @Autowired
-    JdbcTemplate jdbc;
+    com.example.questionnaire.events.Pseudonymizer pseudonyms;
 
     @BeforeEach
     void clean() {
@@ -220,5 +209,62 @@ class LabelingExampleTest {
         meta.put("survey_id", 1);
         meta.put("submitted_at", "2026-01-01T00:00:00Z");
         return t.toString();
+    }
+
+    /**
+     * The live LabelHive flow of docs/examples/labeling/README.md: replay the 60 responses, label the "problems" answers as
+     * sentiment (the first two as gold), let the "workers" (a fake LabelHive here) answer with gold-labels.csv, pull,
+     * and get labeled-problems.csv (row, text, label) and the response_labels rows documented there.
+     */
+    @Test
+    void labelingTheExampleInLabelHiveGivesTheDocumentedLabels() throws Exception {
+        ApiHelper api = new ApiHelper(mvc, json);
+        RequestPostProcessor who = creator();
+        long survey = api.publishedSurvey(who, Files.readString(DIR.resolve("survey.json")));
+        JsonNode campaign = api.campaign(who, survey, "\"name\":\"Labeling example (LabelHive)\"");
+        String token = campaign.get("shareToken").asText();
+        JsonNode form = api.form(token);
+        List<JsonNode> rows = lines(DIR.resolve("responses.jsonl"));
+        for (JsonNode row : rows) mvc.perform(TestData.submit(token, answers(form, row))).andExpect(status().isCreated());
+        long id = campaign.get("id").asLong();
+        List<String> submissionOfRow = jdbc.queryForList(
+                "select submission_id from user_responses where campaign_id = ? group by submission_id order by min(id)", String.class, id);
+        assertThat(submissionOfRow).hasSize(rows.size());
+
+        // the author's gold gold-labels.csv rows for the first two "problems" answers; everything else goes to the workers
+        List<String[]> gold = new ArrayList<>();
+        for (String l : Files.readAllLines(DIR.resolve("gold-labels.csv")).subList(1, Files.readAllLines(DIR.resolve("gold-labels.csv")).size())) {
+            String[] c = l.split(",", -1);
+            if (c[1].equals("problems")) gold.add(c);
+        }
+        var goldInputs = List.of(0, 1).stream().map(i -> new com.example.questionnaire.labelhive.LabelingRunService.GoldInput(
+                submissionOfRow.get(Integer.parseInt(gold.get(i)[0])), null, json.createObjectNode().put("choice", gold.get(i)[2]))).toList();
+        var run = labeling.create(id, new com.example.questionnaire.labelhive.LabelingRunService.CreateRequest(List.of("problems"),
+                com.example.questionnaire.labelhive.LabelPreset.SENTIMENT, null, "Judge how the customer feels about their problem.", 3, goldInputs, null, null),
+                new com.example.questionnaire.security.CurrentUser("pau_example", "example", List.of("creator"))).get(0);
+        assertThat(run.getState().name()).isEqualTo("RUNNING");
+        assertThat(HIVE.units.get(41L)).hasSize(gold.size());
+
+        for (String[] g : gold) {
+            String ext = pseudonyms.item(id, submissionOfRow.get(Integer.parseInt(g[0])), "problems");
+            HIVE.label(41, ext, "{\"choice\":\"" + g[2] + "\"}", 1.0, 3);
+        }
+        HIVE.complete(41);
+        var done = labeling.pull(run.getId(), new com.example.questionnaire.security.CurrentUser("pau_example", "example", List.of("creator")));
+        assertThat(done.getState().name()).isEqualTo("COMPLETED");
+
+        List<String> out = new ArrayList<>(List.of("row,text,label"));
+        for (int i = 0; i < rows.size(); i++) {
+            String sid = submissionOfRow.get(i);
+            var l = labels.findByRunId(run.getId()).stream().filter(x -> x.getSubmissionId().equals(sid)).findFirst();
+            if (l.isPresent()) out.add(i + "," + json.writeValueAsString(rows.get(i).get("problems").asText()) + "," + l.get().getLabelText());
+        }
+        Path file = DIR.resolve("labeled-problems.csv");
+        if (Boolean.getBoolean("example.update")) Files.write(file, (String.join("\n", out) + "\n").getBytes(StandardCharsets.UTF_8));
+        assertThat(Files.readAllLines(file)).isEqualTo(out);
+        assertThat(out).hasSize(gold.size() + 1);
+        // what LabelHive was told never includes an id of ours or the people's attributes
+        for (String sid : submissionOfRow) assertThat(HIVE.allBodies()).doesNotContain(sid);
+        assertThat(HIVE.allBodies()).doesNotContain("segment").doesNotContain("person");
     }
 }

@@ -39,6 +39,7 @@ class AuthorViewsSmokeTest extends CampaignFlowBase {
     @Autowired MailService mail;
     @Autowired RecipientListService lists;
     @Autowired CampaignRecipientService recipients;
+    @Autowired com.example.questionnaire.labelhive.LabelingRunService labeling;
 
     @AfterEach
     void clearSecurity() {
@@ -90,7 +91,7 @@ class AuthorViewsSmokeTest extends CampaignFlowBase {
         assertThat(dialog.getHeaderTitle()).startsWith("Send & track: ");
         assertThat(text(dialog)).contains("Messages", "People & sending", "Tracking & delivery log");
 
-        ResultsView results = new ResultsView(campaigns, recipients);
+        ResultsView results = new ResultsView(campaigns, recipients, labeling);
         assertThat(results).isNotNull();
         results.setParameter(null, c);
         var anchors = results.getChildren().flatMap(Component::getChildren).filter(com.vaadin.flow.component.html.Anchor.class::isInstance)

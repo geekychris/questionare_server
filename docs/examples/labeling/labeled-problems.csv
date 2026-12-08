@@ -1,0 +1,36 @@
+row,text,label
+0,"The team plan is too expensive for what it does.",negative
+1,"The app froze twice while saving.",negative
+2,"Too many clicks to export a report.",negative
+5,"Exports time out for big projects.",negative
+6,"Too many clicks to export a report.",negative
+7,"Too many clicks to export a report.",negative
+10,"Please add dark mode.",neutral
+11,"The mobile view is hard to use with one hand.",negative
+14,"Missing an API for bulk import.",neutral
+15,"Nobody replied to my ticket for a week.",negative
+17,"The team plan is too expensive for what it does.",negative
+21,"Missing an API for bulk import.",neutral
+22,"I wish there was a cheaper tier for students.",neutral
+26,"The help articles are out of date.",neutral
+27,"Exports time out for big projects.",negative
+28,"Fair price, we upgraded the whole department.",positive
+29,"Nobody replied to my ticket for a week.",negative
+33,"Missing an API for bulk import.",neutral
+34,"The team plan is too expensive for what it does.",negative
+35,"The help articles are out of date.",neutral
+38,"The team plan is too expensive for what it does.",negative
+39,"I wish there was a cheaper tier for students.",neutral
+40,"The new menu is confusing and I keep getting lost.",negative
+41,"Pages take forever to load on Mondays.",negative
+42,"Too many clicks to export a report.",negative
+43,"The new menu is confusing and I keep getting lost.",negative
+45,"Pages take forever to load on Mondays.",negative
+46,"The team plan is too expensive for what it does.",negative
+48,"Missing an API for bulk import.",neutral
+49,"Exports time out for big projects.",negative
+50,"Nobody replied to my ticket for a week.",negative
+53,"The mobile view is hard to use with one hand.",negative
+54,"Nobody replied to my ticket for a week.",negative
+55,"Pages take forever to load on Mondays.",negative
+56,"The mobile view is hard to use with one hand.",negative

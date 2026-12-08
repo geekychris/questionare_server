@@ -93,6 +93,15 @@ app:
     catalog: ${WAREHOUSE_CATALOG:iceberg}
     schema: ${WAREHOUSE_SCHEMA:surveys}
     poll-millis: ${WAREHOUSE_POLL_MILLIS:30000}
+  # Labelling survey answers in LabelHive (docs/LABELING.md). Off by default. The token is a LabelHive SERVICE token
+  # (LabelHive docs/AUTH.md); token-file is read on each call. Needs WAREHOUSE_PSEUDONYM_SALT (item ids are pseudonyms).
+  labelhive:
+    enabled: ${LABELHIVE_ENABLED:false}
+    base-url: ${LABELHIVE_URL:}
+    token: ${LABELHIVE_API_TOKEN:}
+    token-file: ${LABELHIVE_API_TOKEN_FILE:}
+    poll-millis: ${LABELHIVE_POLL_MILLIS:60000}
+    timeout-millis: ${LABELHIVE_TIMEOUT_MILLIS:15000}
   # Publishing the data contract to Data Steward (optional).
   datasteward:
     url: ${DATASTEWARD_URL:}
