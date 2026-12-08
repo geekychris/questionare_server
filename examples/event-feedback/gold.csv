@@ -1,0 +1,41 @@
+row,field,text,sentiment,topics
+5,improve,Who do I ask about a sponsorship invoice?,off_topic,none
+6,liked,Hello,off_topic,none
+10,improve,"I forgot my umbrella somewhere, has anyone seen it?",off_topic,none
+12,liked,The tooling showcase was a highlight.,positive,tools_demos
+15,liked,Parts were great and parts were a letdown.,mixed,none
+21,improve,"No real networking space, everyone stayed in the hall.",negative,networking
+22,liked,"Lovely venue with good signage, but the catering was bland and overpriced.",mixed,venue|food
+24,improve,The venue was bright and easy to get around. Great vegetarian options at lunch.,positive,venue|food
+25,liked,Lovely venue with good signage.,positive,venue
+39,improve,"It was hard to meet anyone, the networking felt cliquey. Workshop setup took half of the time.",negative,workshops|networking
+42,improve,The schedule had a long gap after lunch and a rush at the end.,negative,schedule
+45,liked,The schedule left room to switch between tracks.,positive,schedule
+48,liked,I loved the hallway conversations and networking. Great keynote stories from people who have done the work.,positive,keynotes|networking
+51,improve,The keynote slides were unreadable from the back.,negative,keynotes
+53,improve,The tool demos were too basic.,negative,tools_demos
+55,liked,"Great networking, I met three people I will work with. Great keynote stories from people who have done the work.",positive,keynotes|networking
+57,improve,Please send the slide decks to my manager.,off_topic,none
+65,improve,"The speakers were clear and well prepared, while the networking mixer was too loud to talk.",mixed,networking|speakers
+67,liked,"Nothing to improve, it was excellent.",positive,none
+70,improve,"Really practical workshop with helpful mentors, however the tooling showcase felt like an advert.",mixed,workshops|tools_demos
+71,improve,"I learned more in the workshop than in a month at my desk, though the tooling showcase felt like an advert.",mixed,workshops|tools_demos
+72,improve,"The live demos made the tools click for me, however there was not enough vegetarian food.",mixed,food|tools_demos
+104,improve,Disappointing overall.,negative,none
+104,liked,test,off_topic,none
+105,improve,I expected much more from this event.,negative,none
+106,improve,"It was hard to meet anyone, the networking felt cliquey.",negative,networking
+111,improve,Looking for a lift to the airport on Friday.,off_topic,none
+121,improve,"The keynote was inspiring and well paced, however the schedule was packed with no time to breathe.",mixed,keynotes|schedule
+130,improve,"Nothing good to say, sorry.",negative,none
+148,improve,"The keynote was inspiring and well paced, but the catering was bland and overpriced.",mixed,keynotes|food
+149,liked,The venue was comfortable and the rooms were well set up.,positive,venue
+162,liked,n/a,off_topic,none
+165,improve,No comment.,off_topic,none
+168,improve,Mixed feelings: it was fine in places and frustrating in others.,mixed,none
+173,improve,"The venue was bright and easy to get around, although workshop setup took half of the time.",mixed,workshops|venue
+180,liked,A thoroughly good day.,positive,none
+181,improve,The speakers rushed through their slides.,negative,speakers
+182,liked,Can I get a receipt for my ticket?,off_topic,none
+183,liked,Is there a mailing list for the next one?,off_topic,none
+197,liked,The keynote was inspiring and well paced.,positive,keynotes

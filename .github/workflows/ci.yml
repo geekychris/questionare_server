@@ -54,3 +54,48 @@ jobs:
       - name: Stop the stack
         if: always()
         run: scripts/warehouse-stack.sh down
+
+  example:
+    # SURVEY-6: the event-feedback example end to end on docker compose (survey service, MySQL, MinIO + Nessie + Trino,
+    # LabelHive on Postgres), with the counts asserted. Needs the labelhive repository next to this one.
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: geekychris/labelhive
+          path: labelhive
+          # a token that can read the labelhive repository (the default one cannot read another private repository)
+          token: ${{ secrets.LABELHIVE_REPO_TOKEN || github.token }}
+      - name: Dataset is the one the seed generates, and its tests pass
+        working-directory: examples/event-feedback
+        run: |
+          python3 -I generate.py --check
+          python3 -I test_generate.py
+          python3 -I test_load.py
+      - name: Start the stack
+        run: examples/event-feedback/run.sh up
+        env:
+          LABELHIVE_DIR: ${{ github.workspace }}/labelhive
+      - name: Load the example and assert the counts
+        run: |
+          examples/event-feedback/run.sh load --assert
+          # a second run changes nothing
+          examples/event-feedback/run.sh load --assert
+          # a second pair of LabelHive jobs, answered only from the gold set: gold accuracy 1.0
+          examples/event-feedback/run.sh load --assert --jobs-name gold --labellers gold
+      - name: Warehouse queries
+        run: |
+          cd examples/event-feedback
+          python3 run_queries.py --campaign "$(python3 -c "import json;print(json.load(open('out/state.json'))['campaign_id'])")"
+      - name: Stack logs (on failure)
+        if: failure()
+        run: examples/event-feedback/run.sh logs
+        env:
+          LABELHIVE_DIR: ${{ github.workspace }}/labelhive
+      - name: Stop the stack
+        if: always()
+        run: examples/event-feedback/run.sh down
+        env:
+          LABELHIVE_DIR: ${{ github.workspace }}/labelhive

@@ -1,0 +1,47 @@
+# The example's stack (SURVEY-6): the survey service + MySQL, MinIO + Nessie + Trino with the warehouse sink on, and LabelHive.
+# Do not run this file alone: run.sh layers it on the repository's two compose files and generates the secrets.
+#   docker compose -p event-feedback --env-file out/stack.env -f ../../docker-compose.yml -f ../../docker-compose.warehouse.yml -f docker-compose.yml up --build -d
+# Needs Docker Compose 2.24 or newer (the !override tags). Everything is local-only: no real accounts, random per-run secrets.
+# Paths below are relative to the repository root (the project directory of the first -f file).
+services:
+  mysql:
+    # not the developer's own .env: the example has its own, written by run.sh
+    env_file: !override
+      - examples/event-feedback/out/app.env
+
+  backend:
+    env_file: !override
+      - examples/event-feedback/out/app.env
+    environment:
+      # standalone sign-in (no OIDC provider needed); the loader uses the API token instead of a browser session
+      OIDC_ISSUER: ""
+      API_TOKENS: loader=${EXAMPLE_SURVEY_TOKEN:?run examples/event-feedback/run.sh, it writes out/stack.env}
+      WAREHOUSE_POLL_MILLIS: "2000"
+
+  labelhive-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: datalabel
+      POSTGRES_USER: datalabel
+      POSTGRES_PASSWORD: ${LABELHIVE_DB_PASSWORD:?run examples/event-feedback/run.sh}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U datalabel"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  labelhive:
+    # built from a checkout of the labelhive repository (LABELHIVE_DIR; run.sh defaults it to ../labelhive next to this repo)
+    build: ${LABELHIVE_DIR:?set LABELHIVE_DIR to a checkout of the labelhive repository}/backend
+    # debug profile = local development only: identity from the X-User-Id header, seeded users demo, alice, bob and carol.
+    # It refuses to start with OIDC_ISSUER set or the deployed/prod profile, so it cannot be mistaken for a deployment.
+    environment:
+      SPRING_PROFILES_ACTIVE: debug
+      DB_HOST: labelhive-db
+      DB_PORT: "5432"
+      DB_NAME: datalabel
+      DB_USER: datalabel
+      DB_PASSWORD: ${LABELHIVE_DB_PASSWORD:?run examples/event-feedback/run.sh}
+    ports: ["18010:8080"]
+    depends_on:
+      labelhive-db: {condition: service_healthy}

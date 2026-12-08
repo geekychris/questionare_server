@@ -1,0 +1,201 @@
+row,session,rating,nps,liked,improve,topics
+0,Lightning talks,4,8,Really enjoyed it and I will come again.,The venue was hard to find and the signs were confusing.,Venue|Food
+1,Panel: the road ahead,4,8,The tooling showcase was a highlight.,The tooling showcase felt like an advert.,Keynotes|Tooling and demos
+2,Hands-on workshop,4,10,The opening keynote set exactly the right tone.,Well organised and worth the trip.,Keynotes
+3,Tooling showcase,5,8,The schedule left room to switch between tracks.,"Nothing to improve, it was excellent.",Schedule
+4,Hands-on workshop,3,9,A thoroughly good day.,"Great event overall, thank you!",Food
+5,Panel: the road ahead,4,8,A thoroughly good day.,Who do I ask about a sponsorship invoice?,Schedule|Speakers
+6,Deep dive: security,1,1,Hello,I expected much more from this event.,Keynotes
+7,Opening keynote,5,9,Speaker quality was consistently high.,"The live demos made the tools click for me, although the closing keynote repeated what we heard in the morning.",Keynotes|Venue|Speakers|Tooling and demos
+8,Deep dive: performance,4,7,Some good moments but it was uneven overall.,A few speakers were hard to hear and hard to follow.,Food|Schedule|Speakers
+9,Hands-on workshop,2,8,The schedule left room to switch between tracks.,Not worth the ticket price.,Keynotes|Networking|Schedule
+10,Opening keynote,2,4,n/a,"I forgot my umbrella somewhere, has anyone seen it?",Tooling and demos
+11,Closing keynote,4,8,"The tooling showcase was a highlight, but the catering was bland and overpriced.","Nothing good to say, sorry.",Food|Tooling and demos
+12,Deep dive: performance,2,5,The tooling showcase was a highlight.,Mixed feelings: it was fine in places and frustrating in others.,Tooling and demos
+13,Deep dive: security,4,5,"Nothing to improve, it was excellent.","Lovely venue with good signage, while workshop setup took half of the time.",Workshops|Venue
+14,Hands-on workshop,1,2,"I forgot my umbrella somewhere, has anyone seen it?",The tool demos were too basic.,Networking|Food|Tooling and demos
+15,Deep dive: performance,1,3,Parts were great and parts were a letdown.,Parts were great and parts were a letdown.,Workshops|Schedule
+16,Deep dive: performance,5,8,Keep doing exactly what you are doing.,The workshop exercises were well prepared.,Workshops
+17,Deep dive: performance,3,4,"The tooling showcase was a highlight, although no real networking space, everyone stayed in the hall.",Talks kept running over and the schedule fell apart.,Networking|Schedule|Tooling and demos
+18,Tooling showcase,4,7,"Nothing to improve, it was excellent.","Brilliant speakers who stayed to answer questions. Great tool demos, I am trying two of them this week.",Food|Speakers|Tooling and demos
+19,Deep dive: security,2,3,"Great event overall, thank you!","Nothing good to say, sorry.",Venue
+20,Deep dive: performance,5,9,The venue had plenty of space and daylight.,Mixed feelings: it was fine in places and frustrating in others.,Venue|Schedule
+21,Deep dive: performance,3,3,"Great tool demos, I am trying two of them this week, though the workshop material was out of date.","No real networking space, everyone stayed in the hall.",Workshops|Networking|Food|Tooling and demos
+22,Hands-on workshop,1,2,"Lovely venue with good signage, but the catering was bland and overpriced.",test,Venue|Food|Tooling and demos
+23,Closing keynote,5,8,"Great event overall, thank you!",The keynote slides were unreadable from the back. The networking mixer was too loud to talk.,Keynotes|Networking
+24,Deep dive: security,5,9,The schedule left room to switch between tracks.,The venue was bright and easy to get around. Great vegetarian options at lunch.,Venue|Food|Schedule
+25,Deep dive: performance,5,10,Lovely venue with good signage.,Some good moments but it was uneven overall.,Venue
+26,Tooling showcase,1,2,Please send the slide decks to my manager.,Disappointing overall.,Networking
+27,Panel: the road ahead,3,5,Please send the slide decks to my manager.,"Nothing to improve, it was excellent.",Keynotes|Workshops
+28,Deep dive: security,1,7,"The venue had plenty of space and daylight, while a few speakers were hard to hear and hard to follow.",The closing keynote repeated what we heard in the morning.,Keynotes|Venue|Schedule|Speakers
+29,Panel: the road ahead,5,9,A thoroughly good day.,"Great networking, I met three people I will work with, although the tooling showcase felt like an advert.",Workshops|Networking|Tooling and demos
+30,Opening keynote,3,10,"The hands-on workshop was the best part, I built something real.","The catering was fresh and plentiful, however the schedule was packed with no time to breathe.",Workshops|Food|Schedule
+31,Lightning talks,3,7,"Easy to meet people, the networking was friendly, while the workshop was too crowded to get any help.",Not worth the ticket price.,Workshops|Networking
+32,Hands-on workshop,2,7,test,"I loved the hallway conversations and networking, though some speakers just read their slides.",Keynotes|Networking|Speakers
+33,Opening keynote,3,6,Brilliant speakers who stayed to answer questions.,Disappointing overall.,Schedule|Speakers
+34,Deep dive: security,5,9,"Great vegetarian options at lunch, but the wifi at the venue kept dropping.",A thoroughly good day.,Networking|Venue|Food
+35,Panel: the road ahead,4,8,I loved the hallway conversations and networking.,n/a,Networking|Schedule
+36,Lightning talks,4,4,"The schedule left room to switch between tracks, although workshop setup took half of the time.","I loved the hallway conversations and networking, although a few speakers were hard to hear and hard to follow.",Workshops|Networking|Venue|Food|Schedule|Speakers
+37,Panel: the road ahead,5,8,The workshop exercises were well prepared.,The tool demos were too basic.,Workshops|Networking|Tooling and demos
+38,Deep dive: performance,3,9,The demos were clear and showed real workflows. The workshop exercises were well prepared.,I expected much more from this event.,Keynotes|Workshops|Tooling and demos
+39,Deep dive: performance,5,8,The tooling showcase was a highlight.,"It was hard to meet anyone, the networking felt cliquey. Workshop setup took half of the time.",Workshops|Networking|Tooling and demos
+40,Deep dive: performance,5,10,"The networking breaks were relaxed and useful, though the demos kept failing on stage.","The keynote was inspiring and well paced, while the tool demos were too basic.",Keynotes|Networking|Tooling and demos
+41,Closing keynote,5,10,"Lovely venue with good signage, but the workshop material was out of date.",The tooling showcase was a highlight.,Workshops|Venue|Schedule|Tooling and demos
+42,Opening keynote,3,8,"Nothing to improve, it was excellent.",The schedule had a long gap after lunch and a rush at the end.,Schedule
+43,Deep dive: security,4,10,Really practical workshop with helpful mentors.,Is there a mailing list for the next one?,Workshops
+44,Deep dive: security,1,4,"Great networking, I met three people I will work with. Loved the closing keynote, it gave me ideas to take home.","The venue was comfortable and the rooms were well set up, although no real networking space, everyone stayed in the hall.",Keynotes|Networking|Venue|Speakers
+45,Hands-on workshop,4,6,The schedule left room to switch between tracks.,The catering was bland and overpriced.,Workshops|Food|Schedule
+46,Closing keynote,3,7,"The hands-on workshop was the best part, I built something real. Good pacing across the day on the schedule.",Keep doing exactly what you are doing.,Workshops|Networking|Venue|Schedule
+47,Panel: the road ahead,3,8,Can I get a receipt for my ticket?,The tool demos were too basic.,Networking|Speakers|Tooling and demos
+48,Lightning talks,5,10,I loved the hallway conversations and networking. Great keynote stories from people who have done the work.,"Great tool demos, I am trying two of them this week. The networking breaks were relaxed and useful.",Keynotes|Networking|Tooling and demos
+49,Opening keynote,4,7,"Nothing to improve, it was excellent.",Not worth the ticket price.,Workshops
+50,Tooling showcase,5,10,The venue had plenty of space and daylight.,Mixed feelings: it was fine in places and frustrating in others.,Venue
+51,Lightning talks,5,10,Speaker quality was consistently high. Really practical workshop with helpful mentors.,The keynote slides were unreadable from the back.,Keynotes|Workshops|Speakers
+52,Deep dive: security,4,4,Really enjoyed it and I will come again.,The workshop moved too fast for beginners.,Workshops|Venue|Speakers
+53,Deep dive: performance,5,9,"Great event overall, thank you!",The tool demos were too basic.,Food|Tooling and demos
+54,Deep dive: security,4,4,A thoroughly good day.,Some speakers just read their slides.,Networking|Schedule|Speakers
+55,Panel: the road ahead,4,8,"Great networking, I met three people I will work with. Great keynote stories from people who have done the work.","Sessions started on time, which I appreciated.",Keynotes|Networking|Food|Schedule
+56,Closing keynote,2,4,Brilliant speakers who stayed to answer questions.,Please send the slide decks to my manager.,Schedule|Speakers
+57,Closing keynote,4,8,"Great tool demos, I am trying two of them this week. Good pacing across the day on the schedule.",Please send the slide decks to my manager.,Keynotes|Schedule|Tooling and demos
+58,Deep dive: performance,5,8,Mixed feelings: it was fine in places and frustrating in others.,"Nothing to improve, it was excellent.",Keynotes|Tooling and demos
+59,Opening keynote,2,8,"The venue had plenty of space and daylight, although the schedule was packed with no time to breathe.",Please send the slide decks to my manager.,Venue|Food|Schedule
+60,Tooling showcase,2,6,Lovely venue with good signage.,Poorly organised from start to finish.,Venue
+61,Tooling showcase,5,8,A thoroughly good day.,"Nothing good to say, sorry.",Schedule
+62,Lightning talks,4,9,"Sessions started on time, which I appreciated, although the coffee ran out by mid-morning.","Nothing good to say, sorry.",Food|Schedule
+63,Tooling showcase,4,10,Really enjoyed it and I will come again.,Keep doing exactly what you are doing.,Workshops
+64,Tooling showcase,4,8,Great vegetarian options at lunch.,The closing keynote repeated what we heard in the morning.,Keynotes|Food|Tooling and demos
+65,Deep dive: performance,3,8,The demos were clear and showed real workflows. The schedule left room to switch between tracks.,"The speakers were clear and well prepared, while the networking mixer was too loud to talk.",Networking|Venue|Schedule|Speakers|Tooling and demos
+66,Hands-on workshop,4,9,"The hands-on workshop was the best part, I built something real.",The speakers rushed through their slides.,Workshops|Food|Speakers|Tooling and demos
+67,Panel: the road ahead,2,7,"Nothing to improve, it was excellent.",Parts were great and parts were a letdown.,Food
+68,Opening keynote,4,9,"Great networking, I met three people I will work with.",Not worth the ticket price.,Workshops|Networking|Speakers
+69,Deep dive: performance,3,6,A thoroughly good day.,"Nothing good to say, sorry.",Keynotes
+70,Deep dive: performance,3,7,Great keynote stories from people who have done the work.,"Really practical workshop with helpful mentors, however the tooling showcase felt like an advert.",Keynotes|Workshops|Food|Tooling and demos
+71,Tooling showcase,3,5,Mixed feelings: it was fine in places and frustrating in others.,"I learned more in the workshop than in a month at my desk, though the tooling showcase felt like an advert.",Keynotes|Workshops|Tooling and demos
+72,Closing keynote,3,7,Keep doing exactly what you are doing.,"The live demos made the tools click for me, however there was not enough vegetarian food.",Keynotes|Networking|Food|Tooling and demos
+73,Panel: the road ahead,4,10,Parts were great and parts were a letdown.,"Really practical workshop with helpful mentors. The food was excellent, especially lunch.",Workshops|Food|Speakers|Tooling and demos
+74,Opening keynote,4,9,"Great networking, I met three people I will work with.",Not worth the ticket price.,Networking|Speakers
+75,Deep dive: security,4,10,Well organised and worth the trip.,"I learned more in the workshop than in a month at my desk, although the keynote was mostly a product pitch.",Keynotes|Workshops
+76,Deep dive: performance,2,6,Speaker quality was consistently high.,The keynote slides were unreadable from the back.,Keynotes|Workshops|Speakers
+77,Hands-on workshop,4,4,The speakers were clear and well prepared.,I expected much more from this event.,Food|Speakers
+78,Panel: the road ahead,1,4,The workshop moved too fast for beginners.,I expected much more from this event.,Keynotes|Workshops
+79,Tooling showcase,4,7,Coffee and snacks were always topped up.,Talks kept running over and the schedule fell apart.,Venue|Food|Schedule
+80,Deep dive: performance,4,10,"Great event overall, thank you!","The schedule was well balanced with enough breaks. Loved the closing keynote, it gave me ideas to take home.",Keynotes|Venue|Schedule
+81,Closing keynote,3,8,"Loved the closing keynote, it gave me ideas to take home. The venue was comfortable and the rooms were well set up.","Great networking, I met three people I will work with, though the workshop material was out of date.",Keynotes|Workshops|Networking|Venue
+82,Deep dive: performance,3,4,The opening keynote set exactly the right tone. The live demos made the tools click for me.,Disappointing overall.,Keynotes|Networking|Food|Tooling and demos
+83,Hands-on workshop,3,4,"Sessions started on time, which I appreciated, though the lunch queue was 40 minutes and the food was cold.",Disappointing overall.,Networking|Food|Schedule
+84,Opening keynote,1,0,"Speaker quality was consistently high, although the demos were too fast to follow.","Nothing good to say, sorry.",Workshops|Food|Speakers|Tooling and demos
+85,Hands-on workshop,5,9,"The venue was comfortable and the rooms were well set up. Easy to meet people, the networking was friendly.","Easy to meet people, the networking was friendly. The speakers were clear and well prepared.",Networking|Venue|Speakers
+86,Deep dive: performance,4,8,The venue was comfortable and the rooms were well set up.,There was not enough time to network between talks.,Networking|Venue|Speakers
+87,Deep dive: performance,5,10,Great keynote stories from people who have done the work.,The keynote slides were unreadable from the back.,Keynotes
+88,Closing keynote,5,9,Keep doing exactly what you are doing.,"Loved the closing keynote, it gave me ideas to take home. The demos were clear and showed real workflows.",Keynotes|Tooling and demos
+89,Lightning talks,5,9,No comment.,The networking mixer was too loud to talk.,Networking
+90,Opening keynote,4,8,"Nothing to improve, it was excellent.","Great vegetarian options at lunch, while talks kept running over and the schedule fell apart.",Networking|Food|Schedule|Tooling and demos
+91,Closing keynote,5,9,test,"The keynote was inspiring and well paced, although no real networking space, everyone stayed in the hall.",Keynotes|Networking
+92,Deep dive: security,1,2,"Great tool demos, I am trying two of them this week, however no real networking space, everyone stayed in the hall.",The workshop material was out of date.,Workshops|Networking|Speakers|Tooling and demos
+93,Deep dive: security,4,9,"Loved the closing keynote, it gave me ideas to take home.","The keynote was inspiring and well paced, however the workshop moved too fast for beginners.",Keynotes|Workshops|Networking
+94,Opening keynote,5,9,"Great event overall, thank you!",Keep doing exactly what you are doing.,Speakers
+95,Closing keynote,2,2,Hello,The closing keynote repeated what we heard in the morning.,Keynotes|Venue
+96,Hands-on workshop,3,7,The venue was comfortable and the rooms were well set up.,test,Keynotes|Venue|Tooling and demos
+97,Opening keynote,3,5,test,The workshop moved too fast for beginners.,Workshops|Venue|Food
+98,Panel: the road ahead,4,8,Speaker quality was consistently high.,"Nothing good to say, sorry.",Networking|Speakers
+99,Opening keynote,3,9,"The venue had plenty of space and daylight, while the demos were too fast to follow.","The networking breaks were relaxed and useful, but there was not enough vegetarian food.",Keynotes|Workshops|Networking|Venue|Food|Tooling and demos
+100,Tooling showcase,4,7,"Great event overall, thank you!","Nothing good to say, sorry.",Networking|Schedule
+101,Tooling showcase,5,9,"Great networking, I met three people I will work with.",Really enjoyed it and I will come again.,Keynotes|Workshops|Networking
+102,Closing keynote,3,1,"Great event overall, thank you!",Workshop setup took half of the time.,Workshops
+103,Panel: the road ahead,4,9,I learned more in the workshop than in a month at my desk.,Some good moments but it was uneven overall.,Workshops|Schedule
+104,Deep dive: security,3,5,test,Disappointing overall.,Networking
+105,Tooling showcase,3,6,Some good moments but it was uneven overall.,I expected much more from this event.,Workshops|Schedule
+106,Deep dive: performance,5,9,The workshop exercises were well prepared. Good pacing across the day on the schedule.,"It was hard to meet anyone, the networking felt cliquey.",Workshops|Networking|Food|Schedule
+107,Deep dive: performance,3,7,Great vegetarian options at lunch.,A couple of speakers were unprepared. The coffee ran out by mid-morning.,Food|Speakers
+108,Tooling showcase,5,10,Really enjoyed it and I will come again.,The networking mixer was too loud to talk.,Networking|Food
+109,Opening keynote,5,8,I loved the hallway conversations and networking.,The venue was comfortable and the rooms were well set up.,Networking|Venue
+110,Hands-on workshop,1,2,The schedule was well balanced with enough breaks.,"The speakers were clear and well prepared, while the demos kept failing on stage.",Workshops|Venue|Schedule|Speakers|Tooling and demos
+111,Closing keynote,4,8,I loved the hallway conversations and networking. Coffee and snacks were always topped up.,Looking for a lift to the airport on Friday.,Networking|Food|Tooling and demos
+112,Hands-on workshop,1,4,"The food was excellent, especially lunch, but it was hard to meet anyone, the networking felt cliquey.",The keynote was mostly a product pitch.,Keynotes|Networking|Food
+113,Panel: the road ahead,3,2,Well organised and worth the trip.,The venue was hard to find and the signs were confusing. A couple of speakers were unprepared.,Venue|Speakers
+114,Deep dive: performance,4,10,"The food was excellent, especially lunch. The opening keynote set exactly the right tone.","The keynote was inspiring and well paced, however the tooling showcase felt like an advert.",Keynotes|Food|Tooling and demos
+115,Tooling showcase,5,7,Well organised and worth the trip.,n/a,Tooling and demos
+116,Panel: the road ahead,5,7,Well organised and worth the trip.,Keep doing exactly what you are doing.,Networking
+117,Closing keynote,4,5,The venue was comfortable and the rooms were well set up.,"I forgot my umbrella somewhere, has anyone seen it?",Venue|Speakers
+118,Lightning talks,4,8,"The networking breaks were relaxed and useful, however the catering was bland and overpriced.",I expected much more from this event.,Networking|Food|Tooling and demos
+119,Panel: the road ahead,5,10,Is there a mailing list for the next one?,Keep doing exactly what you are doing.,Tooling and demos
+120,Deep dive: security,5,7,Well organised and worth the trip.,The workshop was too crowded to get any help.,Workshops|Networking
+121,Hands-on workshop,5,7,Really enjoyed it and I will come again.,"The keynote was inspiring and well paced, however the schedule was packed with no time to breathe.",Keynotes|Schedule
+122,Hands-on workshop,4,7,"Sessions started on time, which I appreciated, while the workshop material was out of date.",test,Workshops|Schedule
+123,Lightning talks,4,6,Is there a mailing list for the next one?,Workshop setup took half of the time. Some speakers just read their slides.,Workshops|Networking|Food|Speakers
+124,Tooling showcase,5,10,The demos were clear and showed real workflows.,I expected much more from this event.,Tooling and demos
+125,Panel: the road ahead,4,7,The opening keynote set exactly the right tone.,Can I get a receipt for my ticket?,Keynotes|Workshops
+126,Deep dive: performance,4,10,A thoroughly good day.,"The speakers were clear and well prepared, however the wifi at the venue kept dropping.",Venue|Speakers
+127,Tooling showcase,4,6,Speaker quality was consistently high.,test,Speakers
+128,Panel: the road ahead,1,2,Parts were great and parts were a letdown.,"The hands-on workshop was the best part, I built something real, though the lunch queue was 40 minutes and the food was cold.",Workshops|Networking|Food
+129,Tooling showcase,4,9,"Easy to meet people, the networking was friendly.",A couple of speakers were unprepared.,Networking|Speakers
+130,Closing keynote,2,8,"Loved the closing keynote, it gave me ideas to take home, although no real networking space, everyone stayed in the hall.","Nothing good to say, sorry.",Keynotes|Workshops|Networking|Venue
+131,Hands-on workshop,4,10,"Great event overall, thank you!",Well organised and worth the trip.,Networking
+132,Opening keynote,3,5,The venue had plenty of space and daylight.,"Brilliant speakers who stayed to answer questions, although the closing keynote repeated what we heard in the morning.",Keynotes|Venue|Speakers
+133,Panel: the road ahead,4,8,Great vegetarian options at lunch.,"Nothing good to say, sorry.",Food|Tooling and demos
+134,Deep dive: performance,5,8,Well organised and worth the trip.,The speakers were clear and well prepared. I loved the hallway conversations and networking.,Workshops|Networking|Speakers
+135,Hands-on workshop,4,6,"The venue was bright and easy to get around, while the closing keynote repeated what we heard in the morning.",Not worth the ticket price.,Keynotes|Venue
+136,Deep dive: security,4,10,"The food was excellent, especially lunch.",The wifi at the venue kept dropping. Some speakers just read their slides.,Venue|Food|Speakers
+137,Panel: the road ahead,3,5,Really enjoyed it and I will come again.,"Brilliant speakers who stayed to answer questions, while the demos kept failing on stage.",Speakers|Tooling and demos
+138,Tooling showcase,5,10,The demos were clear and showed real workflows.,"Loved the closing keynote, it gave me ideas to take home.",Keynotes|Workshops|Schedule|Tooling and demos
+139,Lightning talks,1,4,The venue was comfortable and the rooms were well set up.,Not worth the ticket price.,Workshops|Venue
+140,Deep dive: performance,1,4,No comment.,"Nothing good to say, sorry.",Networking
+141,Hands-on workshop,3,7,n/a,The keynote slides were unreadable from the back. The schedule was packed with no time to breathe.,Keynotes|Schedule
+142,Hands-on workshop,2,2,"Really practical workshop with helpful mentors, while the venue was hard to find and the signs were confusing.",Mixed feelings: it was fine in places and frustrating in others.,Workshops|Venue
+143,Hands-on workshop,2,3,"Coffee and snacks were always topped up, however the workshop material was out of date.",The demos were too fast to follow.,Workshops|Networking|Food|Tooling and demos
+144,Hands-on workshop,3,3,Good pacing across the day on the schedule.,Poorly organised from start to finish.,Food|Schedule
+145,Lightning talks,4,9,The live demos made the tools click for me.,"Sessions started on time, which I appreciated, however a few speakers were hard to hear and hard to follow.",Workshops|Schedule|Speakers|Tooling and demos
+146,Opening keynote,1,0,Looking for a lift to the airport on Friday.,Poorly organised from start to finish.,Networking
+147,Deep dive: performance,3,1,Mixed feelings: it was fine in places and frustrating in others.,The tooling showcase felt like an advert.,Tooling and demos
+148,Closing keynote,3,5,"Great vegetarian options at lunch, though the wifi at the venue kept dropping.","The keynote was inspiring and well paced, but the catering was bland and overpriced.",Keynotes|Venue|Food
+149,Deep dive: security,3,8,The venue was comfortable and the rooms were well set up.,"The opening keynote set exactly the right tone, however the venue was too far from the station and hard to reach.",Keynotes|Venue|Schedule|Speakers
+150,Closing keynote,5,9,The schedule was well balanced with enough breaks.,"Nothing to improve, it was excellent.",Venue|Schedule
+151,Deep dive: performance,4,10,Keep doing exactly what you are doing.,The venue was bright and easy to get around.,Venue|Food
+152,Hands-on workshop,1,3,"The schedule was well balanced with enough breaks, while some speakers just read their slides.","Nothing good to say, sorry.",Networking|Schedule|Speakers
+153,Closing keynote,5,7,The networking breaks were relaxed and useful.,Well organised and worth the trip.,Networking|Schedule|Tooling and demos
+154,Closing keynote,4,8,Keep doing exactly what you are doing.,Really enjoyed it and I will come again.,Networking
+155,Opening keynote,3,3,test,A few speakers were hard to hear and hard to follow.,Networking|Food|Speakers
+156,Opening keynote,3,6,"Great event overall, thank you!",test,Food
+157,Deep dive: performance,3,5,Parts were great and parts were a letdown.,Please send the slide decks to my manager.,Keynotes|Speakers
+158,Panel: the road ahead,4,10,The live demos made the tools click for me.,Can I get a receipt for my ticket?,Tooling and demos
+159,Lightning talks,4,10,"The hands-on workshop was the best part, I built something real.",Some good moments but it was uneven overall.,Keynotes|Workshops
+160,Tooling showcase,1,2,Please send the slide decks to my manager.,The demos kept failing on stage.,Schedule|Tooling and demos
+161,Opening keynote,4,7,Well organised and worth the trip.,"The catering was fresh and plentiful, however sessions overlapped so I missed things I wanted to see.",Food|Schedule|Tooling and demos
+162,Panel: the road ahead,4,9,n/a,"Great networking, I met three people I will work with, though the schedule was packed with no time to breathe.",Networking|Schedule
+163,Panel: the road ahead,2,6,Keep doing exactly what you are doing.,Not worth the ticket price.,Tooling and demos
+164,Opening keynote,4,7,Parts were great and parts were a letdown.,"Nothing good to say, sorry.",Workshops|Speakers
+165,Opening keynote,3,10,The keynote was inspiring and well paced.,No comment.,Keynotes
+166,Deep dive: security,5,10,A thoroughly good day.,Parts were great and parts were a letdown.,Speakers
+167,Panel: the road ahead,4,8,Please send the slide decks to my manager.,n/a,Tooling and demos
+168,Deep dive: security,4,7,Coffee and snacks were always topped up.,Mixed feelings: it was fine in places and frustrating in others.,Food
+169,Opening keynote,5,9,The opening keynote set exactly the right tone.,"The venue was bright and easy to get around, though the tooling showcase felt like an advert.",Keynotes|Venue|Tooling and demos
+170,Tooling showcase,3,8,"Great tool demos, I am trying two of them this week, however the coffee ran out by mid-morning.",A few speakers were hard to hear and hard to follow.,Venue|Food|Speakers|Tooling and demos
+171,Tooling showcase,3,8,"Great event overall, thank you!",Some good moments but it was uneven overall.,Workshops
+172,Hands-on workshop,4,10,Lovely venue with good signage.,The workshop exercises were well prepared.,Workshops|Venue
+173,Panel: the road ahead,3,5,"I forgot my umbrella somewhere, has anyone seen it?","The venue was bright and easy to get around, although workshop setup took half of the time.",Workshops|Venue
+174,Deep dive: performance,5,7,Keep doing exactly what you are doing.,"Great event overall, thank you!",Networking
+175,Opening keynote,4,10,"The live demos made the tools click for me, although the catering was bland and overpriced.",The live demos made the tools click for me.,Networking|Food|Tooling and demos
+176,Tooling showcase,3,6,Hello,The lunch queue was 40 minutes and the food was cold.,Food
+177,Deep dive: performance,4,6,Really enjoyed it and I will come again.,Workshop setup took half of the time.,Keynotes|Workshops
+178,Tooling showcase,5,10,Well organised and worth the trip.,Poorly organised from start to finish.,Speakers|Tooling and demos
+179,Hands-on workshop,2,4,"The schedule was well balanced with enough breaks, while there was not enough vegetarian food.",Sessions overlapped so I missed things I wanted to see.,Food|Schedule
+180,Tooling showcase,3,6,A thoroughly good day.,The catering was bland and overpriced.,Keynotes|Workshops|Food
+181,Lightning talks,4,7,"Great networking, I met three people I will work with, while the venue was freezing and the rooms were too small.",The speakers rushed through their slides.,Networking|Venue|Speakers
+182,Hands-on workshop,5,8,Can I get a receipt for my ticket?,A few speakers were hard to hear and hard to follow.,Speakers
+183,Opening keynote,2,6,Is there a mailing list for the next one?,"The opening keynote set exactly the right tone, while the lunch queue was 40 minutes and the food was cold.",Keynotes|Food|Schedule
+184,Lightning talks,3,5,Keep doing exactly what you are doing.,The venue was hard to find and the signs were confusing.,Venue
+185,Deep dive: performance,5,8,"Great tool demos, I am trying two of them this week.",The demos were too fast to follow.,Workshops|Tooling and demos
+186,Tooling showcase,4,9,"Sessions started on time, which I appreciated.",n/a,Venue|Schedule|Tooling and demos
+187,Deep dive: performance,1,4,Keep doing exactly what you are doing.,Hello,Networking|Venue
+188,Deep dive: security,5,8,I learned more in the workshop than in a month at my desk.,"Great tool demos, I am trying two of them this week, although the workshop was too crowded to get any help.",Workshops|Tooling and demos
+189,Deep dive: security,1,5,"Loved the closing keynote, it gave me ideas to take home, while the lunch queue was 40 minutes and the food was cold.",The catering was bland and overpriced.,Keynotes|Food|Tooling and demos
+190,Deep dive: performance,3,7,Hello,"Really practical workshop with helpful mentors, while there was not enough time to network between talks.",Workshops|Networking|Venue
+191,Deep dive: performance,3,7,The demos were clear and showed real workflows.,Not worth the ticket price.,Networking|Tooling and demos
+192,Hands-on workshop,3,7,Keep doing exactly what you are doing.,Not worth the ticket price.,Networking
+193,Panel: the road ahead,3,3,No comment.,I expected much more from this event.,Venue|Speakers
+194,Closing keynote,2,5,I loved the hallway conversations and networking. The speakers were knowledgeable and engaging.,Looking for a lift to the airport on Friday.,Workshops|Networking|Speakers
+195,Lightning talks,5,10,"Loved the closing keynote, it gave me ideas to take home.","The venue was hard to find and the signs were confusing. No real networking space, everyone stayed in the hall.",Keynotes|Networking|Venue|Tooling and demos
+196,Tooling showcase,4,9,The speakers were knowledgeable and engaging.,Not worth the ticket price.,Networking|Speakers
+197,Panel: the road ahead,3,4,The keynote was inspiring and well paced.,Is there a mailing list for the next one?,Keynotes|Venue
+198,Tooling showcase,5,8,The schedule was well balanced with enough breaks. The networking breaks were relaxed and useful.,The speakers were clear and well prepared.,Networking|Schedule|Speakers
+199,Panel: the road ahead,5,10,The demos were clear and showed real workflows. The speakers were clear and well prepared.,The workshop exercises were well prepared.,Workshops|Speakers|Tooling and demos
