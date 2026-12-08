@@ -1,0 +1,22 @@
+{
+  "title": "Conference session feedback",
+  "intro": "Thanks for coming! Two minutes of your time tells us what to keep and what to fix for next year.",
+  "sections": [
+    {"title": "The session", "questions": [
+      {"qid": "session", "machineName": "session", "type": "SINGLE_CHOICE", "text": "Which session are you giving feedback on?", "required": true,
+       "options": [
+         {"text": "Opening keynote", "value": "opening_keynote"}, {"text": "Hands-on workshop", "value": "hands_on_workshop"}, {"text": "Panel: the road ahead", "value": "panel"}, {"text": "Lightning talks", "value": "lightning_talks"},
+         {"text": "Deep dive: performance", "value": "deep_dive_performance"}, {"text": "Deep dive: security", "value": "deep_dive_security"}, {"text": "Tooling showcase", "value": "tooling_showcase"}, {"text": "Closing keynote", "value": "closing_keynote"}]},
+      {"qid": "rating", "machineName": "rating", "type": "RATING", "text": "How would you rate this session?", "required": true, "config": {"max": 5}},
+      {"qid": "nps", "machineName": "nps", "type": "NPS", "text": "How likely are you to recommend this conference to a colleague?", "required": true}
+    ]},
+    {"title": "In your words", "questions": [
+      {"qid": "liked", "machineName": "liked", "type": "LONG_TEXT", "text": "What did you like?", "required": false},
+      {"qid": "improve", "machineName": "improve", "type": "LONG_TEXT", "text": "What should improve?", "required": false},
+      {"qid": "topics", "machineName": "topics", "type": "MULTIPLE_CHOICE", "text": "Which topics interested you?", "required": false,
+       "options": [
+         {"text": "Keynotes", "value": "keynotes"}, {"text": "Workshops", "value": "workshops"}, {"text": "Networking", "value": "networking"}, {"text": "Venue", "value": "venue"},
+         {"text": "Food", "value": "food"}, {"text": "Schedule", "value": "schedule"}, {"text": "Speakers", "value": "speakers"}, {"text": "Tooling and demos", "value": "tools_demos"}]}
+    ]}
+  ]
+}

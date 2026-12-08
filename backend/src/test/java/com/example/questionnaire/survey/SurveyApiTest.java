@@ -116,9 +116,9 @@ class SurveyApiTest {
     @Test
     void everyTemplateCreatesAValidDraftThatPublishes() throws Exception {
         mvc.perform(get("/api/surveys/templates").with(CREATOR)).andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(3))
+                .andExpect(jsonPath("$.length()").value(4))
                 .andExpect(jsonPath("$[0].name").value("event_feedback"));
-        for (String t : new String[]{"event_feedback", "product_feedback", "nps"}) {
+        for (String t : new String[]{"event_feedback", "product_feedback", "nps", "conference_session_feedback"}) {
             JsonNode s = create(CREATOR, "{\"template\":\"" + t + "\"}");
             assertThat(s.get("status").asText()).isEqualTo("DRAFT");
             assertThat(s.get("title").asText()).isNotBlank();

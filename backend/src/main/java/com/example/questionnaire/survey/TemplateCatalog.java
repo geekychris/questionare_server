@@ -12,7 +12,7 @@ import java.util.List;
 @Component
 public class TemplateCatalog {
 
-    public static final List<String> NAMES = List.of("event_feedback", "product_feedback", "nps");
+    public static final List<String> NAMES = List.of("event_feedback", "product_feedback", "nps", "conference_session_feedback");
 
     private final ObjectMapper json;
 

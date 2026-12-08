@@ -39,3 +39,9 @@ frontend/coverage/
 # Local build caches
 .mvn-repo/
 .npm-cache/
+
+# Event-feedback example: generated secrets, loader state and labels; a checkout of labelhive for the CI job
+examples/event-feedback/out/
+/labelhive/
+
+__pycache__/

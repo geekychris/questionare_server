@@ -124,7 +124,7 @@ instead (docs/RESPONDENTS.md).
 GET    /api/me                               {username, roles}
 GET    /api/csrf                             {headerName, token}
 GET    /api/surveys                          admin: all; creator: own
-POST   /api/surveys                          {title, template?: event_feedback|product_feedback|nps} -> draft
+POST   /api/surveys                          {title, template?: event_feedback|product_feedback|nps|conference_session_feedback} -> draft
 GET    /api/surveys/templates                [{name, title, questions}]
 GET    /api/surveys/{id}[?version=n]         the draft if there is one, else the latest version
 PUT    /api/surveys/{id}/draft               replace the draft (400 {errors:[{path,message}]}; 409 once published)
@@ -310,6 +310,8 @@ down) and loaded into Iceberg tables that Trino queries (`surveys`, `questions`,
 | `DATASTEWARD_URL`, `DATASTEWARD_TOKEN_FILE`, `DATASTEWARD_PROJECT` | publishing the data contract (optional) |
 
 Details, the event, the tables, example queries and a local Nessie + MinIO + Trino stack: [docs/WAREHOUSE.md](docs/WAREHOUSE.md).
+
+A complete, runnable example (survey, campaign to 200 people, responses, warehouse, LabelHive labels): [docs/EXAMPLE.md](docs/EXAMPLE.md), `examples/event-feedback/run.sh all`.
 
 ## Local development
 
